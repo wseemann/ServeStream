@@ -36,6 +36,38 @@ public class UrlListAdapter extends ArrayAdapter<UriBean> {
     private Context mContext;
     private List<UriBean> mRowItems;
     private OverflowClickListener mListener;
+    private Runnable mFavoriteChanged;
+    private String mPlaying;
+
+    /** Called after a star was switched on or off (Metro). */
+    public void setOnFavoriteChanged(Runnable r) {
+        mFavoriteChanged = r;
+    }
+
+    @Override
+    public void notifyDataSetChanged() {
+        mPlaying = playingUri();
+        super.notifyDataSetChanged();
+    }
+
+    private static String playingUri() {
+        try {
+            if (net.sourceforge.servestream.utils.MusicUtils.sService != null) {
+                return net.sourceforge.servestream.utils.MusicUtils.sService.getMediaUri();
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private boolean isPlaying(UriBean uri) {
+        if (mPlaying == null) return false;
+        try {
+            return mPlaying.equals(uri.getUri().toString()) || mPlaying.equals(uri.getScrubbedUri().toString());
+        } catch (Exception e) {
+            return false;
+        }
+    }
  
     public UrlListAdapter(Context context, List<UriBean> rowItems, OverflowClickListener listener) {
 		super(context, R.layout.list_item_uri, rowItems);
@@ -49,6 +81,8 @@ public class UrlListAdapter extends ArrayAdapter<UriBean> {
         TextView nickname;
         TextView caption;
         ImageView overflowMenuButton;
+        ImageView image;
+        ImageView favorite;
     }
  
     public View getView(int position, View convertView, ViewGroup parent) {
@@ -62,6 +96,8 @@ public class UrlListAdapter extends ArrayAdapter<UriBean> {
 			holder.nickname = (TextView) convertView.findViewById(android.R.id.text1);
 			holder.caption = (TextView) convertView.findViewById(android.R.id.text2);
 			holder.overflowMenuButton = (ImageView) convertView.findViewById(R.id.overflow_menu_button);
+			holder.image = (ImageView) convertView.findViewById(R.id.station_image);
+			holder.favorite = (ImageView) convertView.findViewById(R.id.favorite_button);
             convertView.setTag(holder);
         } else {
             holder = (ViewHolder) convertView.getTag();
@@ -70,6 +106,17 @@ public class UrlListAdapter extends ArrayAdapter<UriBean> {
         final UriBean uri = mRowItems.get(position);
 
 		holder.nickname.setText(uri.getNickname());
+
+		if (holder.image != null) {
+			android.graphics.Bitmap bmp = net.sourceforge.servestream.utils.StationImages.load(mContext, uri.getId());
+			if (bmp != null) {
+				holder.image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+				holder.image.setImageBitmap(bmp);
+			} else {
+				holder.image.setScaleType(ImageView.ScaleType.CENTER);
+				holder.image.setImageResource(R.drawable.ic_m3_radio);
+			}
+		}
 
 		long now = System.currentTimeMillis() / 1000;
 
@@ -88,6 +135,48 @@ public class UrlListAdapter extends ArrayAdapter<UriBean> {
 		}
 
 		holder.caption.setText(lastConnect);
+
+		boolean metro = net.sourceforge.servestream.utils.AppearanceSettings.isMetro();
+		View handle = convertView.findViewById(R.id.drag_handle);
+		if (handle != null) {
+			// Metro drags by the station picture; keep a small start margin instead of the handle
+			handle.setVisibility(metro ? View.INVISIBLE : View.VISIBLE);
+			android.view.ViewGroup.LayoutParams lp = handle.getLayoutParams();
+			int w = (int) (mContext.getResources().getDisplayMetrics().density * (metro ? 8 : 48));
+			if (lp.width != w) {
+				lp.width = w;
+				handle.setLayoutParams(lp);
+			}
+		}
+		if (holder.favorite != null) {
+			holder.favorite.setVisibility(metro ? View.VISIBLE : View.GONE);
+			if (metro) {
+				bindStar(holder.favorite, uri);
+				holder.favorite.setOnClickListener(new View.OnClickListener() {
+					@Override
+					public void onClick(View v) {
+						net.sourceforge.servestream.database.StreamDatabase db =
+								new net.sourceforge.servestream.database.StreamDatabase(mContext);
+						try {
+							db.setFavorite(uri, !uri.isFavorite());
+						} finally {
+							db.close();
+						}
+						bindStar((ImageView) v, uri);
+						v.announceForAccessibility(v.getContentDescription());
+						if (mFavoriteChanged != null) mFavoriteChanged.run();
+					}
+				});
+			}
+		}
+		// Metro: the station being played is shown on a coloured row
+		if (metro && isPlaying(uri)) {
+			android.util.TypedValue tv = new android.util.TypedValue();
+			mContext.getTheme().resolveAttribute(R.attr.metroSelectedRow, tv, true);
+			convertView.setBackgroundColor(tv.data);
+		} else {
+			convertView.setBackground(null);
+		}
 		if (holder.overflowMenuButton != null) {
 			holder.overflowMenuButton.setOnClickListener(new View.OnClickListener() {
 			
@@ -102,5 +191,16 @@ public class UrlListAdapter extends ArrayAdapter<UriBean> {
 		}
 
         return convertView;
+    }
+
+    private void bindStar(ImageView star, UriBean uri) {
+        android.util.TypedValue tv = new android.util.TypedValue();
+        mContext.getTheme().resolveAttribute(uri.isFavorite()
+                ? androidx.appcompat.R.attr.colorPrimary
+                : com.google.android.material.R.attr.colorOnSurfaceVariant, tv, true);
+        star.setImageResource(uri.isFavorite() ? R.drawable.ic_m3_star : R.drawable.ic_m3_star_border);
+        star.setColorFilter(tv.data);
+        star.setContentDescription(mContext.getString(uri.isFavorite()
+                ? R.string.metro_favorite_remove : R.string.metro_favorite_add));
     }
 }

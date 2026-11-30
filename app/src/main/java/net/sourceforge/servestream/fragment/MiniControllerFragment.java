@@ -40,7 +40,7 @@ import android.os.Bundle;
 import android.os.IBinder;
 import android.os.RemoteException;
 import android.preference.PreferenceManager;
-import android.support.v4.app.Fragment;
+import androidx.fragment.app.Fragment;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -116,7 +116,7 @@ public class MiniControllerFragment extends Fragment implements ServiceConnectio
         f.addAction(MediaPlaybackService.PLAYSTATE_CHANGED);
         f.addAction(MediaPlaybackService.META_CHANGED);
         f.addAction(MediaPlaybackService.QUEUE_CHANGED);
-        getActivity().registerReceiver(mTrackListListener, f);
+        net.sourceforge.servestream.utils.Compat.register(getActivity(), mTrackListListener, f);
 	}
 
 	@Override
@@ -175,7 +175,12 @@ public class MiniControllerFragment extends Fragment implements ServiceConnectio
 
 				mCoverart.setImageDrawable(getResources().getDrawable(R.drawable.albumart_mp_unknown_list));
 
-				if (id == -1) {
+				android.graphics.Bitmap station = net.sourceforge.servestream.utils.StationImages
+						.forStream(getActivity(), mService.getMediaUri());
+				if (station != null) {
+					mCoverart.setImageBitmap(station);
+					mCoverart.setVisibility(View.VISIBLE);
+				} else if (id == -1) {
 					//mCoverart.setVisibility(View.GONE);
 				} else {
 					mImageFetcher.loadImage(id, mCoverart);

@@ -40,7 +40,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Message;
 import android.os.RemoteException;
-import android.support.v4.app.Fragment;
+import androidx.fragment.app.Fragment;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -62,6 +62,18 @@ public class MediaPlayerFragment extends Fragment implements CoverViewListener {
 	private Handler mAlbumArtHandler = new Handler() {
 		@Override
 		public void handleMessage(Message msg) {
+			// a station image chosen by the user takes the place of album art
+			if (mService != null && getActivity() != null) {
+				try {
+					android.graphics.Bitmap station = net.sourceforge.servestream.utils.StationImages
+							.forStream(getActivity(), mService.getMediaUri());
+					if (station != null) {
+						mAlbum.setImageBitmap(station);
+						return;
+					}
+				} catch (RemoteException ignored) {
+				}
+			}
 			if (mImageFetcher != null && mService != null) {
 	        	mImageFetcher.setLoadingImage(R.drawable.albumart_mp_unknown);
 				mImageFetcher.loadImage(msg.obj, mAlbum);
@@ -72,7 +84,15 @@ public class MediaPlayerFragment extends Fragment implements CoverViewListener {
 	@Override
 	public View onCreateView(LayoutInflater inflater, ViewGroup container,
 			Bundle savedInstanceState) {
-		View view = inflater.inflate(R.layout.fragment_media_player, container, false);
+		// the "real" theme keeps the picture above the fields on wide screens too
+		int layout = R.layout.fragment_media_player;
+		if (net.sourceforge.servestream.utils.AppearanceSettings.isRealTheme()) {
+			layout = R.layout.fragment_media_player_real;
+		} else if (net.sourceforge.servestream.utils.AppearanceSettings.isMetro()) {
+			// Metro: picture with level bars at both sides, then the station name
+			layout = R.layout.fragment_media_player_metro;
+		}
+		View view = inflater.inflate(layout, container, false);
 		
         mAlbum = (CoverView) view.findViewById(R.id.album_art);
         mAlbum.setup(this);
@@ -81,6 +101,10 @@ public class MediaPlayerFragment extends Fragment implements CoverViewListener {
         mArtistAndAlbumName = (TextView) view.findViewById(R.id.artist_and_album);
         mArtistAndAlbumName.setSelected(true);
         mTrackNumber = (TextView) view.findViewById(R.id.track_number_text);
+        // labelled fields used by the "real" theme instead of the centred text
+        mFieldTitle = (TextView) view.findViewById(R.id.field_title);
+        mFieldArtist = (TextView) view.findViewById(R.id.field_artist);
+        mFieldClip = (TextView) view.findViewById(R.id.field_clip);
 		
 		return view;
 	}
@@ -98,7 +122,7 @@ public class MediaPlayerFragment extends Fragment implements CoverViewListener {
         IntentFilter f = new IntentFilter();
         f.addAction(MediaPlaybackService.META_CHANGED);
         f.addAction(MediaPlaybackService.ART_CHANGED);
-        getActivity().registerReceiver(mStatusListener, new IntentFilter(f));
+        net.sourceforge.servestream.utils.Compat.register(getActivity(), mStatusListener, new IntentFilter(f));
         updateTrackInfo();
     }
     
@@ -145,7 +169,13 @@ public class MediaPlayerFragment extends Fragment implements CoverViewListener {
                 // but also if the audio ID is valid but the service is paused.
                 if (mService.getAudioId() >= 0 || mService.isPlaying() ||
                         mService.getPath() != null) {
-                    // something is playing now, we're done
+                    // something is playing now: show its info right away, since
+                    // after a rotation or fold no META_CHANGED broadcast follows
+                    updateTrackInfo();
+                    mAlbumArtHandler.removeMessages(GET_ALBUM_ART);
+                    Message message = mAlbumArtHandler.obtainMessage(GET_ALBUM_ART);
+                    message.obj = mService.getTrackId();
+                    mAlbumArtHandler.sendMessage(message);
                     return;
                 }
             } catch (RemoteException ex) {
@@ -162,6 +192,9 @@ public class MediaPlayerFragment extends Fragment implements CoverViewListener {
     private CoverView mAlbum;
     private TextView mArtistAndAlbumName;
     private TextView mTrackName;
+    private TextView mFieldTitle;
+    private TextView mFieldArtist;
+    private TextView mFieldClip;
 
     private static final int GET_ALBUM_ART = 3;
 
@@ -199,6 +232,7 @@ public class MediaPlayerFragment extends Fragment implements CoverViewListener {
             }
             
             mTrackNumber.setText(mService.getTrackNumber());
+            if (mFieldClip != null) mFieldClip.setText(mService.getTrackNumber());
             
             String trackName = mService.getTrackName();
             if (trackName == null || trackName.equals(Media.UNKNOWN_STRING)) {
@@ -206,6 +240,7 @@ public class MediaPlayerFragment extends Fragment implements CoverViewListener {
             }
             
             mTrackName.setText(trackName);
+            if (mFieldTitle != null) mFieldTitle.setText(trackName);
             
             String artistName = mService.getArtistName();
             String albumName = mService.getAlbumName();
@@ -224,6 +259,7 @@ public class MediaPlayerFragment extends Fragment implements CoverViewListener {
             }
             
             mArtistAndAlbumName.setText(artistAndAlbumName);
+            if (mFieldArtist != null) mFieldArtist.setText(artistAndAlbumName);
 
             mAlbumArtHandler.removeMessages(GET_ALBUM_ART);
        		Message message  = mAlbumArtHandler.obtainMessage(GET_ALBUM_ART);

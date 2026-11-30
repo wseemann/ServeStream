@@ -34,17 +34,18 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:text="@string/no_alarms_label"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
+        android:textColor="?attr/colorOnSurfaceVariant"
         android:gravity="center" />
 
-    <android.support.design.widget.FloatingActionButton
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
         xmlns:app="http://schemas.android.com/apk/res-auto"
         android:id="@+id/fab"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_margin="@dimen/fab_margin"
-        android:src="@android:drawable/ic_input_add"
-        android:tint="@android:color/white"
-        app:backgroundTint="#ff484848"/>
+        android:contentDescription="@string/set_alarm_label"
+        app:srcCompat="@drawable/ic_m3_add"/>
 
 </FrameLayout>

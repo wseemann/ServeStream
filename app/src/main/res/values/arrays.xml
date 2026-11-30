@@ -24,4 +24,52 @@
         <item>1</item>
     </string-array>
     
+    <string-array name="ui_theme_entries">
+        <item>@string/theme_system</item>
+        <item>@string/theme_light</item>
+        <item>@string/theme_dark</item>
+        <item>@string/theme_classic</item>
+        <item>@string/theme_platinum</item>
+        <item>@string/theme_metro_dark</item>
+        <item>@string/theme_metro_light</item>
+        <item>@string/theme_real</item>
+    </string-array>
+    <string-array name="ui_theme_values" translatable="false">
+        <item>system</item>
+        <item>light</item>
+        <item>dark</item>
+        <item>classic</item>
+        <item>platinum</item>
+        <item>metro_dark</item>
+        <item>metro_light</item>
+        <item>real</item>
+    </string-array>
+    <string-array name="ui_language_entries">
+        <item>@string/language_system</item>
+        <item>English</item>
+        <item>한국어</item>
+        <item>조선말 (문화어)</item>
+        <item>日本語</item>
+        <item>简体中文</item>
+        <item>繁體中文</item>
+        <item>Русский</item>
+        <item>Français</item>
+        <item>Deutsch</item>
+        <item>Español</item>
+        <item>Polski</item>
+    </string-array>
+    <string-array name="ui_language_values" translatable="false">
+        <item>system</item>
+        <item>en</item>
+        <item>ko</item>
+        <item>ko-KP</item>
+        <item>ja</item>
+        <item>zh-CN</item>
+        <item>zh-TW</item>
+        <item>ru</item>
+        <item>fr</item>
+        <item>de</item>
+        <item>es</item>
+        <item>pl</item>
+    </string-array>
 </resources>

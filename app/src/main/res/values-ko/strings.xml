@@ -1,0 +1,300 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+
+    <!-- Activity titles -->
+    <string name="url_label">방송국</string>
+    <string name="browse_label">탐색</string>
+    <string name="settings_label">설정</string>
+    <string name="add_new_url_label">새 URL 추가</string>
+    <string name="now_playing_label">재생 대기열</string>
+    <string name="media_player_label">지금 재생 중</string>
+    <string name="alarm_clock_label">알람</string>
+    <string name="set_alarm_label">알람 설정</string>
+
+    <!-- Other -->
+    <string name="devices_label">기기</string>
+    <string name="autostart_label">자동 시작</string>
+    <string name="opening_url_message">URL 여는 중&#8230;</string>
+    <string name="confirm_label">확인</string>
+    <string name="cancel_label">취소</string>
+    <string name="store_playlist_entries">재생목록 항목을 개별로 저장</string>
+    <string name="unknown_artist_name">알 수 없는 아티스트</string>
+    <string name="unknown_album_name">알 수 없는 앨범</string>
+    <string name="url_not_opened_message">URL을 열 수 없습니다.</string>
+    <string name="find_barcode_scanner_message">이 기능에는 ZXing 바코드 스캐너가 필요합니다. 앱을 찾아볼까요?</string>
+    <string name="rate_application">이 앱을 평가해 주시겠어요? 의견을 주시면 큰 도움이 됩니다.</string>
+    <string name="rate_pos">예, 스토어로 이동</string>
+    <string name="rate_neg">아니요, 다시 묻지 않기</string>
+    <string name="list_menu_backup">백업</string>
+    <string name="list_menu_effects">음향 효과</string>
+    <string name="list_menu_refresh">새로고침</string>
+    <string name="list_menu_scan">스캔</string>
+    <string name="list_menu_search">검색</string>
+    <string name="list_menu_stop">정지</string>
+
+    <!-- Bind -->
+    <string name="bind_never">연결한 적 없음</string>
+    <string name="bind_minutes">%1$s분 전</string>
+    <string name="bind_hours">%1$s시간 전</string>
+    <string name="bind_days">%1$s일 전</string>
+
+    <!-- Share messages -->
+    <string name="share_signature">%1$s \n\n\n\n%2$s(으)로 보냄</string>
+
+    <!-- Actions on URLs -->
+    <string name="add_to_playlist_label">재생목록에 추가</string>
+    <string name="autostart_on_bluetooth">블루투스 연결 시 자동 재생</string>
+    <string name="edit_label">편집</string>
+    <string name="delete_label">삭제</string>
+    <string name="save_label">저장</string>
+    <string name="share_label">공유</string>
+    <string name="view_url_label">URL 보기</string>
+    <string name="url_delete_confirmation_msg">\'%1$s\'을(를) 삭제할까요?</string>
+    <string name="url_save_confirmation_msg">\'%1$s\'을(를) 저장할까요?</string>
+
+    <!-- Mediaplayer messages -->
+    <string name="buffering_message">버퍼링 중입니다. 잠시만 기다려 주세요&#8230;</string>
+    <string name="playback_failed">이 형식의 미디어는 재생할 수 없습니다.</string>
+    <string name="service_start_error_title">재생 문제</string>
+    <string name="service_start_error_msg">미디어를 재생할 수 없습니다.</string>
+    <string name="cannot_play_media_title">미디어 파일을 재생할 수 없음</string>
+    <string name="cannot_play_media_message">이 미디어 파일은 재생할 수 없습니다.</string>
+
+    <!-- Shuffle / Repeat -->
+    <string name="shuffle_on_notif">셔플 켜짐</string>
+    <string name="shuffle_off_notif">셔플 꺼짐</string>
+    <string name="repeat_off_notif">반복 꺼짐</string>
+    <string name="repeat_current_notif">현재 항목 반복</string>
+    <string name="repeat_all_notif">전체 반복</string>
+
+    <!-- Preferences -->
+    <string name="other_pref">기타</string>
+    <string name="about_pref">앱 정보</string>
+    <string name="pref_backup_and_restore">백업 및 복원</string>
+    <string name="pref_backup">JSON 파일로 백업</string>
+    <string name="pref_bluetooth_category">블루투스</string>
+    <string name="pref_bluetooth_options">블루투스 옵션</string>
+    <string name="pref_restore">JSON 파일에서 복원</string>
+    <string name="pref_general_settings_category">일반 설정</string>
+    <string name="pref_playback_category">재생 설정</string>
+    <string name="pref_network_category">네트워크</string>
+    <string name="pref_social_media_category">소셜 미디어 설정</string>
+    <string name="pref_ui_category">화면</string>
+    <string name="pref_autosave_title">URL 자동 저장</string>
+    <string name="pref_autosave_summary">연 URL을 자동으로 저장</string>
+    <string name="pref_headphonepause_title">헤드폰 분리 시 일시정지</string>
+    <string name="pref_headphonepause_summary">헤드폰이 분리되면 재생을 일시정지</string>
+    <string name="pref_progressivedownload_title">점진적 다운로드</string>
+    <string name="pref_progressivedownload_summary">재생할 때 점진적 다운로드 사용</string>
+    <string name="pref_ffmpegplayer_title">FFmpeg 플레이어 사용</string>
+    <string name="pref_ffmpegplayer_summary">재생에 FFmpeg 기반 플레이어 사용</string>
+    <string name="pref_retrievemetadata_title">메타데이터 가져오기</string>
+    <string name="pref_retrievemetadata_summary">메타데이터를 읽어서 표시</string>
+    <string name="pref_retrievealbumart_title">앨범 아트 가져오기</string>
+    <string name="pref_retrievealbumart_summary">내장된 앨범 아트를 표시하고 저장</string>
+    <string name="pref_retrieveshoutcastmetadata_title">SHOUTcast 메타데이터 가져오기</string>
+    <string name="pref_retrieveshoutcastmetadata_summary">SHOUTcast 방송의 곡 정보를 읽어서 표시 (실험적)</string>
+    <string name="pref_theme_title_light">라이트</string>
+    <string name="pref_theme_title_dark">다크</string>
+    <string name="pref_useproxy_title">프록시 사용</string>
+    <string name="pref_proxy_title">프록시</string>
+    <string name="pref_sendscrobblerinfo_title">Last.fm 스크로블링</string>
+    <string name="pref_sendscrobblerinfo_summary">Last.fm 스크로블링을 사용합니다. \"Simple LastFM Scrobbler\" 또는 \"Scrobble Droid\"가 설치되어 있어야 합니다.</string>
+    <string name="pref_sendbluetoothmetadata_title">메타데이터 전송</string>
+    <string name="pref_sendbluetoothmetadata_summary">페어링된 블루투스 기기로 곡 정보를 전송 (스크로블링 앱에도 자동 전송됨)</string>
+    <string name="pref_set_theme_title">테마 선택</string>
+    <string name="pref_set_theme_summary">ServeStream의 모양 변경</string>
+    <string name="pref_wakelock_title">화면 켜짐 유지</string>
+    <string name="pref_wakelock_summary">화면이 어두워지거나 꺼지지 않게 유지</string>
+    <string name="pref_wifilock_title">Wi-Fi 연결 유지</string>
+    <string name="pref_wifilock_summary">재생 중에는 Wi-Fi가 꺼지지 않게 유지</string>
+
+    <!-- Theme / language (new) -->
+    <string name="pref_theme_title">테마</string>
+    <string name="theme_system">시스템 설정 따르기</string>
+    <string name="theme_light">라이트</string>
+    <string name="theme_dark">다크</string>
+    <string name="theme_classic">클래식 (90년대 PC)</string>
+    <string name="theme_platinum">플래티넘 (90년대 Mac 풍)</string>
+    <string name="theme_metro_dark">메트로 다크</string>
+    <string name="theme_metro_light">메트로 라이트</string>
+    <string name="theme_real">리얼 (90년대 스트리밍 플레이어 풍)</string>
+    <string name="real_label_title">제목:</string>
+    <string name="real_label_artist">아티스트:</string>
+    <string name="real_label_clip">클립:</string>
+    <string name="real_lcd_live">라이브</string>
+    <string name="real_lcd_clip">클립</string>
+    <string name="real_lcd_playing">재생 중</string>
+    <string name="real_lcd_paused">일시정지</string>
+    <string name="real_lcd_stopped">정지됨</string>
+    <string name="pref_language_title">언어</string>
+    <string name="language_system">시스템 설정 따르기</string>
+
+    <!-- Sleep timer -->
+    <string name="set_sleeptimer_label">슬립 타이머</string>
+    <string name="disable_sleeptimer_label">끄기</string>
+    <string name="enable_sleeptimer_label">설정</string>
+    <string name="sleep_timer_label">슬립 타이머</string>
+    <string name="sleep_timer_on_notif">슬립 타이머 설정:</string>
+    <string name="sleep_timer_off_notif">슬립 타이머 꺼짐</string>
+
+    <!-- Stream preferences -->
+    <string name="streampref_nickname_title">이름</string>
+    <string name="streampref_connection_category">연결 설정</string>
+    <string name="streampref_protocol_title">프로토콜</string>
+    <string name="streampref_username_title">사용자 이름</string>
+    <string name="streampref_password_title">비밀번호</string>
+    <string name="streampref_hostname_title">호스트</string>
+    <string name="streampref_port_title">포트</string>
+    <string name="streampref_path_title">경로</string>
+    <string name="streampref_query_title">쿼리</string>
+    <string name="streampref_reference_title">참조</string>
+
+    <!-- Widget -->
+    <string name="widget_one_track_info_unavailable">곡 정보 없음</string>
+
+    <!-- 'Add URL' -->
+    <string name="text_url_label">방송 또는 서버의 URL을 입력하세요:</string>
+    <string name="error_url_label">올바른 URL을 입력하세요</string>
+    <string name="text_nickname_label">이름을 입력하세요 (선택):</string>
+
+    <!-- Empty list labels -->
+    <string name="no_items_label">목록에 항목이 없습니다.</string>
+    <string name="no_urls_label">아직 추가한 방송국이 없습니다.</string>
+    <string name="no_alarms_label">설정된 알람이 없습니다.</string>
+    <string name="no_results_label">검색 결과가 없습니다.</string>
+    <string name="no_paired_devices_label">페어링된 기기가 없습니다.</string>
+
+    <!-- Alarms -->
+    <string name="alarm_list_title">알람</string>
+    <string name="add_alarm">알람 추가</string>
+    <string name="menu_edit_alarm">알람 편집</string>
+    <string name="delete_alarm">알람 삭제</string>
+    <string name="enable_alarm">알람 켜기</string>
+    <string name="disable_alarm">알람 끄기</string>
+    <string name="alarm_delete_confirmation_msg">이 알람을 삭제합니다.</string>
+    <string name="done">완료</string>
+    <string name="revert">되돌리기</string>
+    <string name="delete">삭제</string>
+    <string name="time">시간</string>
+    <string name="alarm_repeat">반복</string>
+    <string name="alert">벨소리</string>
+    <string name="silent_alarm_summary">무음</string>
+    <string name="alarm_vibrate">진동</string>
+    <string name="label">라벨</string>
+    <string name="default_label">알람</string>
+    <string name="alarm_alert_dismiss_text">해제</string>
+    <string name="alarm_alert_alert_silenced"><xliff:g id="minutes">%d</xliff:g>분 후 알람이 꺼졌습니다</string>
+    <string name="alarm_alert_snooze_text">다시 알림</string>
+    <string name="alarm_alert_snooze_set"><xliff:g id="minutes">%d</xliff:g>분 후 다시 알립니다.</string>
+    <string name="alarm_notify_text">눌러서 다시 알림 또는 해제를 선택하세요.</string>
+    <string name="alarm_notify_snooze_label"><xliff:g id="label">%s</xliff:g> (다시 알림)</string>
+    <string name="alarm_notify_snooze_text"><xliff:g id="time">%s</xliff:g>에 알람이 설정됨. 눌러서 취소하세요.</string>
+
+    <string-array name="alarm_set">
+        <item>지금부터 1분 이내로 알람이 설정되었습니다.</item>
+        <item>지금부터 <xliff:g id="DAYS" example="2 days">%1$s</xliff:g> 후로 알람이 설정되었습니다.</item>
+        <item>지금부터 <xliff:g id="HOURS" example="2 hours">%2$s</xliff:g> 후로 알람이 설정되었습니다.</item>
+        <item>지금부터 <xliff:g id="DAYS" example="2 days">%1$s</xliff:g> <xliff:g id="HOURS" example="2 hours">%2$s</xliff:g> 후로 알람이 설정되었습니다.</item>
+        <item>지금부터 <xliff:g id="MINUTES" example="2 minutes">%3$s</xliff:g> 후로 알람이 설정되었습니다.</item>
+        <item>지금부터 <xliff:g id="DAYS" example="2 days">%1$s</xliff:g> <xliff:g id="MINUTES" example="2 minutes">%3$s</xliff:g> 후로 알람이 설정되었습니다.</item>
+        <item>지금부터 <xliff:g id="HOURS" example="2 hours">%2$s</xliff:g> <xliff:g id="MINUTES" example="2 minutes">%3$s</xliff:g> 후로 알람이 설정되었습니다.</item>
+        <item>지금부터 <xliff:g id="DAYS" example="2 days">%1$s</xliff:g> <xliff:g id="HOURS" example="2 hours">%2$s</xliff:g> <xliff:g id="MINUTES" example="2 minutes">%3$s</xliff:g> 후로 알람이 설정되었습니다.</item>
+    </string-array>
+
+    <string name="day">1일</string>
+    <string name="days"><xliff:g id="days">%s</xliff:g>일</string>
+    <string name="hour">1시간</string>
+    <string name="hours"><xliff:g id="hours">%s</xliff:g>시간</string>
+    <string name="minute">1분</string>
+    <string name="minutes"><xliff:g id="minutes">%s</xliff:g>분</string>
+    <string name="every_day">매일</string>
+    <string name="never">안 함</string>
+    <string name="day_concat">", "</string>
+
+    <!-- Services -->
+    <string name="media_service_desc">백그라운드에서 미디어를 재생합니다</string>
+    <string name="alarm_klaxon_service_desc">알람 소리를 재생하는 서비스입니다.</string>
+
+    <!-- Playlist -->
+    <string name="remove_from_playlist">재생목록에서 제거</string>
+    <string name="emptyplaylist">선택한 재생목록이 비어 있습니다.</string>
+
+    <!-- Notification actions -->
+    <string name="previous_action_title">이전</string>
+    <string name="togglepause_action_title">재생/일시정지</string>
+    <string name="next_action_title">다음</string>
+
+    <plurals name="NNNtrackstoplaylist">
+        <item quantity="other"><xliff:g id="number" example="27">%d</xliff:g>곡을 재생목록에 추가했습니다.</item>
+    </plurals>
+
+    <string name="drawer_open">메뉴 열기</string>
+    <string name="drawer_close">메뉴 닫기</string>
+    <string name="action_settings">설정</string>
+    <string name="ok">확인</string>
+    <string name="error">오류</string>
+    <string name="pause">일시정지</string>
+    <string name="play">재생</string>
+    <string name="stop">정지</string>
+    <string name="loading">불러오는 중&#8230;</string>
+    <string name="back_button_label">뒤로</string>
+    <string name="next_button_label">다음</string>
+    <string name="skip_button_label">건너뛰기</string>
+    <string name="navigation_drawer_open">메뉴 열기</string>
+    <string name="navigation_drawer_close">메뉴 닫기</string>
+
+    <string name="backup_no_data">백업할 방송국이 없습니다.</string>
+    <string name="backup_done">방송국 %d개를 백업했습니다.</string>
+    <string name="backup_failed">백업하지 못했습니다.</string>
+    <string name="restore_done">새 방송국 %d개를 복원했습니다.</string>
+    <string name="backup_images">방송국 이미지 %d개 포함</string>
+    <string name="restore_images">방송국 이미지 %d개를 복원했습니다.</string>
+    <string name="restore_no_images">이 백업 파일에는 방송국 이미지가 없습니다 (2.4.6 이전 버전으로 만든 백업?).</string>
+    <string name="restore_failed">복원하지 못했습니다.</string>
+    <string name="pref_pauseonfocusloss_title">다른 앱 소리에 일시정지</string>
+    <string name="pref_pauseonfocusloss_summary">다른 앱이 소리를 재생하면 일시정지합니다. 끄면 라디오가 계속 재생됩니다.</string>
+    <string name="set_station_image">방송국 이미지 설정</string>
+    <string name="remove_station_image">방송국 이미지 삭제</string>
+    <string name="station_image_failed">이 이미지를 사용할 수 없습니다.</string>
+    <string name="bluetooth_permission_needed">여기서 블루투스 기기를 고르려면 \"근처 기기\" 권한을 허용해 주세요.</string>
+    <string name="exact_alarm_title">정확한 시간에 울릴까요?</string>
+    <string name="exact_alarm_message">\"알람 및 리마인더\" 권한이 없으면 안드로이드가 라디오 알람을 몇 분 늦게 울릴 수 있습니다. 다음 화면에서 허용해 주세요.</string>
+    <string name="exact_alarm_allow">허용하러 가기</string>
+    <string name="metro_tile_stations">방송국</string>
+    <string name="metro_tile_stations_sub">내 방송 목록</string>
+    <string name="metro_tile_browse">탐색</string>
+    <string name="metro_tile_browse_sub">방송 검색 및 추가</string>
+    <string name="metro_tile_alarm">알람</string>
+    <string name="metro_tile_alarm_sub">예약 재생</string>
+    <string name="metro_tile_now_playing">지금 재생 중</string>
+    <string name="metro_tile_now_playing_none">재생 중인 방송 없음</string>
+    <string name="metro_tile_settings">설정</string>
+    <string name="metro_tile_about">앱 정보</string>
+    <string name="metro_nothing_playing">지금 재생 중인 방송이 없습니다</string>
+    <string name="metro_tab_all">전체</string>
+    <string name="metro_tab_favorites">즐겨찾기</string>
+    <string name="metro_tab_recent">최근 재생</string>
+    <string name="metro_favorite_add">즐겨찾기에 추가</string>
+    <string name="metro_favorite_remove">즐겨찾기에서 빼기</string>
+    <string name="metro_search_stations">방송국 검색</string>
+    <string name="metro_empty_favorites">별표를 눌러 즐겨찾기에 추가하세요</string>
+    <string name="metro_empty_recent">최근 재생한 방송이 없습니다</string>
+    <string name="metro_empty_search">찾는 방송국이 없습니다</string>
+    <string name="metro_live">LIVE</string>
+    <string name="metro_np_hint">방송국을 눌러 재생하세요</string>
+    <string name="metro_more">더 보기</string>
+    <string name="metro_volume">볼륨</string>
+    <string name="metro_explore_add_sub">새 방송국 추가</string>
+    <string name="metro_explore_search_sub">이름이나 주소로 찾기</string>
+    <string name="metro_explore_fav_sub">저장한 방송국</string>
+    <string name="metro_by">by %1$s</string>
+    <string name="metro_set_display_sub">테마, 언어</string>
+    <string name="metro_set_general_sub">URL 자동 저장</string>
+    <string name="metro_set_playback_sub">플레이어, FFmpeg, Wi-Fi, 메타데이터</string>
+    <string name="metro_set_bluetooth_sub">메타데이터, 블루투스 옵션</string>
+    <string name="metro_set_social_sub">Last.fm 스크로블링</string>
+    <string name="metro_set_backup_sub">JSON 백업과 복원</string>
+    <string name="metro_set_about_sub">버전과 라이선스</string>
+    <string name="metro_searching">검색</string>
+</resources>

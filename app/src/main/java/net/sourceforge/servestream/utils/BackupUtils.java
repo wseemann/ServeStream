@@ -17,13 +17,10 @@
 
 package net.sourceforge.servestream.utils;
 
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
-import java.io.File;
-import java.io.FileNotFoundException;
-import java.io.FileReader;
-import java.io.FileWriter;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -39,18 +36,22 @@ import org.json.JSONObject;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
-import android.os.Environment;
+import android.net.Uri;
+
+import net.sourceforge.servestream.R;
 
 public class BackupUtils {
 
 	private static final String BACKUP_FILE = "backup.json";
 	private static final String ROOT_JSON_ELEMENT = "backup";
 	private static final String BACKUP_DIRECTORY_PATH = "/ServeStream/backup/";
+	/** Station image as base64 JPEG. Older versions simply ignore this key. */
+	private static final String FIELD_IMAGE = "image";
 	
 	private static void showBackupDialog(final Context context, String message) {
-    	AlertDialog.Builder builder;
-    	AlertDialog alertDialog;
-    	builder = new AlertDialog.Builder(context);
+    	androidx.appcompat.app.AlertDialog.Builder builder;
+    	androidx.appcompat.app.AlertDialog alertDialog;
+    	builder = new com.google.android.material.dialog.MaterialAlertDialogBuilder(context);
     	builder.setMessage(message)
     		.setCancelable(true)
     		.setNeutralButton(android.R.string.ok, new DialogInterface.OnClickListener() {
@@ -62,101 +63,138 @@ public class BackupUtils {
     	alertDialog.show();
 	}
 	
-	public synchronized static void backup(Context context) {
-		boolean success = true;
-		String message = "Backup failed";
-		
-		File backupFile = getBackupFile();
-		
-		if (backupFile == null) {
-			success = false;
-		} else {
-			BufferedWriter out = null;
-			StreamDatabase streamdb = new StreamDatabase(context);
-			List<UriBean> uris = streamdb.getUris();
-			streamdb.close();
-			
-			if (uris.size() > 0) {
-				try {
-					String json = writeJSON(uris);
-					out = new BufferedWriter(new FileWriter(backupFile));
-					out.write(json);
-				} catch (FileNotFoundException e) {
-					success = false;
-				} catch (IOException e) {
-					success = false;
-				} catch (JSONException e) {
-					success = false;
-				} finally {
-					try {
-						out.close();
-					} catch (IOException e) {
-					}
-				}
-			} else {
-				success = false;
-				message = "No data available to backup.";
-			}
-		}
-		
-		if (success) {
-			message = "Backup was successful, file is: \"" + backupFile + "\"";
-		}
-		
-		showBackupDialog(context, message);
-	}
-	
-	public synchronized static void restore(Context context) {
-		boolean success = true;
-		String message = "Restore failed";
-		
-		StreamDatabase streamdb = new StreamDatabase(context);
-		
-		File backupFile = getBackupFile();
-		
-		if (backupFile == null || !backupFile.exists()) {
-			success = false;
-			message = "Restore failed, make sure \"" + Environment.getExternalStorageDirectory() + BACKUP_DIRECTORY_PATH + BACKUP_FILE + "\" exists.";
-		} else {
-			try {
-				List<UriBean> uris = parseBackupFile(backupFile);
-			
-				for (int i = 0; i < uris.size(); i++) {
-					if (TransportFactory.findUri(streamdb, uris.get(i).getUri()) == null) {
-						streamdb.saveUri(uris.get(i));
-					}
-				}
-			} catch (IOException e) {
-				e.printStackTrace();
-				success = false;
-			} catch (JSONException e) {
-				e.printStackTrace();
-				success = false;
-			}
-		}
-		
-		if (success) {
-			message = "Restore was successful";
-		}
-		
-		streamdb.close();
-		
-		showBackupDialog(context, message);
-	}
-	
-	private static File getBackupFile() {
-		File file = new File(Environment.getExternalStorageDirectory() + BACKUP_DIRECTORY_PATH);
+	/** File name suggested in the system "save" dialog. */
+	public static final String SUGGESTED_NAME = "servestream-backup.json";
 
-	    if (!file.exists() && !file.mkdirs()) {
-	    	return null;
-	    }
-	    
-		file = new File(Environment.getExternalStorageDirectory() + BACKUP_DIRECTORY_PATH, BACKUP_FILE);
-		
-	    return file;
+	/** Result of a backup or restore: stations written/added, images written/restored, images in the file. */
+	public static final class Counts {
+		public int stations;
+		public int images;
+		public int imagesInFile;
 	}
-	
-	private static String writeJSON(List<UriBean> uris) throws JSONException {		
+
+	/** Writes all stations, with their images, as JSON. */
+	public synchronized static Counts writeBackup(Context context, OutputStream out) throws IOException, JSONException {
+		StreamDatabase streamdb = new StreamDatabase(context);
+		List<UriBean> uris = streamdb.getUris();
+		streamdb.close();
+		Counts counts = new Counts();
+		int[] images = new int[1];
+		out.write(writeJSON(context, uris, images).getBytes("UTF-8"));
+		out.flush();
+		counts.stations = uris.size();
+		counts.images = images[0];
+		counts.imagesInFile = images[0];
+		return counts;
+	}
+
+	/** Adds the stations of a backup that are missing here and brings back their images. */
+	public synchronized static Counts readBackup(Context context, InputStream in) throws IOException, JSONException {
+		ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+		byte[] chunk = new byte[65536];
+		int n;
+		while ((n = in.read(chunk)) > 0) {
+			buffer.write(chunk, 0, n);
+		}
+
+		List<String> images = new ArrayList<String>();
+		List<UriBean> uris = parseBackup(buffer.toString("UTF-8"), images);
+		Counts counts = new Counts();
+		StreamDatabase streamdb = new StreamDatabase(context);
+		try {
+			for (int i = 0; i < uris.size(); i++) {
+				String image = images.get(i);
+				if (image != null) {
+					counts.imagesInFile++;
+				}
+				UriBean station = TransportFactory.findUri(streamdb, uris.get(i).getUri());
+				boolean added = false;
+				if (station == null) {
+					station = streamdb.saveUri(uris.get(i));
+					counts.stations++;
+					added = true;
+				}
+				// a star in the backup is kept for a station that is already here
+				if (!added && station != null && uris.get(i).isFavorite() && !station.isFavorite()) {
+					streamdb.setFavorite(station, true);
+				}
+				// a new station has no picture of its own yet: anything on disk under its
+				// number is left over from a deleted station. Existing stations keep the
+				// picture the user set on this phone.
+				if (image != null && station != null && (added || !StationImages.has(context, station.getId()))) {
+					try {
+						if (StationImages.saveBytes(context, station.getId(),
+								android.util.Base64.decode(image, android.util.Base64.DEFAULT))) {
+							counts.images++;
+						}
+					} catch (IllegalArgumentException e) {
+						android.util.Log.w("BackupUtils", "damaged image in backup", e);
+					}
+				}
+			}
+		} finally {
+			streamdb.close();
+		}
+		return counts;
+	}
+
+	public static void backup(Context context, Uri target) {
+		String message;
+		OutputStream out = null;
+		try {
+			out = context.getContentResolver().openOutputStream(target, "wt");
+			if (out == null) {
+				throw new IOException("Cannot open " + target);
+			}
+			Counts counts = writeBackup(context, out);
+			if (counts.stations == 0) {
+				message = context.getString(R.string.backup_no_data);
+			} else {
+				message = context.getString(R.string.backup_done, counts.stations);
+				if (counts.images > 0) {
+					message += "\n" + context.getString(R.string.backup_images, counts.images);
+				}
+			}
+		} catch (Exception e) {
+			message = context.getString(R.string.backup_failed) + "\n" + e.getMessage();
+		} finally {
+			try {
+				if (out != null) out.close();
+			} catch (IOException ignored) {
+			}
+		}
+
+		showBackupDialog(context, message);
+	}
+
+	public static void restore(Context context, Uri source) {
+		String message;
+		InputStream in = null;
+		try {
+			in = context.getContentResolver().openInputStream(source);
+			if (in == null) {
+				throw new IOException("Cannot open " + source);
+			}
+			Counts counts = readBackup(context, in);
+			message = context.getString(R.string.restore_done, counts.stations);
+			if (counts.images > 0) {
+				message += "\n" + context.getString(R.string.restore_images, counts.images);
+			} else if (counts.imagesInFile == 0) {
+				message += "\n" + context.getString(R.string.restore_no_images);
+			}
+		} catch (Exception e) {
+			message = context.getString(R.string.restore_failed) + "\n" + e.getMessage();
+		} finally {
+			try {
+				if (in != null) in.close();
+			} catch (IOException ignored) {
+			}
+		}
+
+		showBackupDialog(context, message);
+	}
+
+	private static String writeJSON(Context context, List<UriBean> uris, int[] images) throws JSONException {		
 		JSONObject root = new JSONObject();
 		JSONArray array = new JSONArray();
 		JSONObject js = new JSONObject();
@@ -175,6 +213,15 @@ public class BackupUtils {
 			js.put(StreamDatabase.FIELD_STREAM_QUERY, uriBean.getQuery());
 			js.put(StreamDatabase.FIELD_STREAM_REFERENCE, uriBean.getReference());
 			js.put(StreamDatabase.FIELD_STREAM_LASTCONNECT, uriBean.getLastConnect());
+			if (uriBean.isFavorite()) {
+				// only written when set, so older versions read these files unchanged
+				js.put(StreamDatabase.FIELD_STREAM_FAVORITE, true);
+			}
+			byte[] image = StationImages.readBytes(context, uriBean.getId());
+			if (image != null) {
+				js.put(FIELD_IMAGE, android.util.Base64.encodeToString(image, android.util.Base64.NO_WRAP));
+				images[0]++;
+			}
 			array.put(js);
 		}
 			
@@ -185,20 +232,10 @@ public class BackupUtils {
 		return root.toString();
 	}
 	
-	private static List<UriBean> parseBackupFile(File backupFile) throws IOException, JSONException {
-		BufferedReader br = null;
-		String line;
-		StringBuffer buffer = new StringBuffer();
+	private static List<UriBean> parseBackup(String json, List<String> images) throws JSONException {
 		List<UriBean> uris = new ArrayList<UriBean>();
-		
-		try {
-			br = new BufferedReader(new FileReader(backupFile));
-			
-			while ((line = br.readLine()) != null) {
-				buffer.append(line);
-			}
-		 
-			JSONObject js = new JSONObject(buffer.toString());
+		{
+			JSONObject js = new JSONObject(json);
 			JSONArray tableRows = js.getJSONObject(ROOT_JSON_ELEMENT).getJSONArray(UriBean.BEAN_NAME);
 			
 			for (int i = 0; i < tableRows.length(); i++) {
@@ -231,15 +268,16 @@ public class BackupUtils {
 	      				uriBean.setReference(row.getString(StreamDatabase.FIELD_STREAM_REFERENCE));
 	      			} else if (name.equalsIgnoreCase(StreamDatabase.FIELD_STREAM_LASTCONNECT)) {
 	      				uriBean.setLastConnect(row.getLong(StreamDatabase.FIELD_STREAM_LASTCONNECT));
+	      			} else if (name.equalsIgnoreCase(StreamDatabase.FIELD_STREAM_FAVORITE)) {
+	      				uriBean.setFavorite(row.optBoolean(StreamDatabase.FIELD_STREAM_FAVORITE, false));
 	      			}
 	      		}
 	      		
 				uris.add(uriBean);
+				images.add(row.has(FIELD_IMAGE) ? row.optString(FIELD_IMAGE, null) : null);
 			}
-		} finally {
-			Utils.closeBufferedReader(br);
 		}
-		
+
 		return uris;
 	}
 }

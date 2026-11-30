@@ -19,25 +19,32 @@
 -->
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-	package="net.sourceforge.servestream"
-	android:versionName="0.7.0"
-	android:versionCode="105"
+	xmlns:tools="http://schemas.android.com/tools"
 	android:installLocation="auto" >
 
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 	<uses-permission android:name="android.permission.BLUETOOTH" />
 	<uses-permission android:name="android.permission.BROADCAST_STICKY" />
 	<uses-permission android:name="android.permission.INTERNET" />
-	<uses-permission android:name="android.permission.READ_PHONE_STATE" />
 	<uses-permission android:name="android.permission.VIBRATE"/>
 	<uses-permission android:name="android.permission.WAKE_LOCK" />
-	<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+	<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+	<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+	<!-- exact alarms are granted by the user ("Alarms & reminders"); without it the alarm may ring a little late -->
+	<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+	<uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+	<uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+	<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+	<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
-	<!-- In-app billing permission  -->
-	<uses-permission android:name="com.android.vending.BILLING" />
 	
 	<application
 	    android:name="net.sourceforge.servestream.ServeStreamApp"
+		android:usesCleartextTraffic="true"
+		android:enableOnBackInvokedCallback="false"
+		android:localeConfig="@xml/locales_config"
 		android:icon="@drawable/ic_launcher"
 		android:label="@string/app_name"
 		android:allowBackup="true"
@@ -61,13 +68,11 @@
 
 		<activity
 		    android:name=".activity.MainActivity"
+		    android:enableOnBackInvokedCallback="true"
+		    android:exported="true"
 			android:theme="@style/Theme.ServeStream.DarkActionBar.NoActionBar"
 		    android:launchMode="singleTop" >
 		    
-			<intent-filter>
-				<action android:name="android.intent.action.MAIN" />
-				<category android:name="android.intent.category.LAUNCHER" />
-			</intent-filter>
 			<intent-filter>
 				<action android:name="android.intent.action.VIEW" />
 				<category android:name="android.intent.category.BROWSABLE" />
@@ -116,13 +121,96 @@
 	            android:name="android.app.default_searchable"
                 android:value=".activity.SearchableActivity" />
 		</activity>
+		<!-- Home screen icon, one per theme (only one is enabled at a time) -->
+		<activity-alias
+		    android:name=".LauncherDefault"
+		    android:targetActivity=".activity.MainActivity"
+		    android:icon="@drawable/ic_launcher"
+		    android:enabled="true"
+		    android:exported="true">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+
+		<activity-alias
+		    android:name=".LauncherDark"
+		    android:targetActivity=".activity.MainActivity"
+		    android:icon="@drawable/ic_launcher_dark"
+		    android:enabled="false"
+		    android:exported="true">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+
+		<activity-alias
+		    android:name=".LauncherClassic"
+		    android:targetActivity=".activity.MainActivity"
+		    android:icon="@drawable/ic_launcher_classic"
+		    android:enabled="false"
+		    android:exported="true">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+
+		<activity-alias
+		    android:name=".LauncherPlatinum"
+		    android:targetActivity=".activity.MainActivity"
+		    android:icon="@drawable/ic_launcher_platinum"
+		    android:enabled="false"
+		    android:exported="true">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+
+		<activity-alias
+		    android:name=".LauncherMetro"
+		    android:targetActivity=".activity.MainActivity"
+		    android:icon="@drawable/ic_launcher_metro"
+		    android:enabled="false"
+		    android:exported="true">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+
+		<activity-alias
+		    android:name=".LauncherReal"
+		    android:targetActivity=".activity.MainActivity"
+		    android:icon="@drawable/ic_launcher_real"
+		    android:enabled="false"
+		    android:exported="true">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+
+
+		<activity
+            android:name=".activity.CrashReportActivity"
+            android:process=":crash"
+            android:theme="@android:style/Theme.DeviceDefault"
+            android:excludeFromRecents="true"
+            android:exported="false" />
 
 		<activity
             android:name=".activity.AboutActivity"
+		    android:enableOnBackInvokedCallback="true"
             android:label="@string/about_pref" />
         
 		<activity
             android:name=".activity.AddUrlActivity"
+		    android:enableOnBackInvokedCallback="true"
+            android:exported="true"
             android:configChanges="keyboardHidden|orientation"
             android:label="@string/add_new_url_label"
             android:windowSoftInputMode="adjustResize"
@@ -170,14 +258,17 @@
         
 		<activity
             android:name=".activity.BluetoothOptionsActivity"
+		    android:enableOnBackInvokedCallback="true"
             android:label="@string/pref_bluetooth_options" />
 
 		<activity
 		    android:name=".activity.NowPlayingActivity"
+		    android:enableOnBackInvokedCallback="true"
 			android:label="@string/now_playing_label" />
 		
 		<activity
 		    android:name=".activity.SearchableActivity"
+		    android:exported="true"
 		    android:launchMode="singleTop" >
         	<intent-filter>
             	<action android:name="android.intent.action.SEARCH" />
@@ -190,10 +281,12 @@
 		
 		<activity
             android:name=".activity.SettingsActivity"
+		    android:enableOnBackInvokedCallback="true"
             android:label="@string/settings_label" />
         
 		<activity
-		    android:name=".activity.ShortcutActivity" >
+		    android:name=".activity.ShortcutActivity"
+		    android:exported="true" >
 			<intent-filter>
 				<action android:name="android.intent.action.CREATE_SHORTCUT" />
 				<category android:name="android.intent.category.DEFAULT" />
@@ -201,15 +294,32 @@
 		</activity>
 		
 		<activity
-		    android:name=".activity.UriEditorActivity" />
+		    android:name=".activity.UriEditorActivity"
+		    android:enableOnBackInvokedCallback="true" />
 
 		<service
 		    android:name=".service.MediaPlaybackService"
 		    android:exported="true"
-			android:description="@string/media_service_desc" />
+		    android:foregroundServiceType="mediaPlayback"
+			android:description="@string/media_service_desc">
+			<!-- Android Auto / media browsers: saved stations and playback controls -->
+			<intent-filter>
+				<action android:name="android.media.browse.MediaBrowserService" />
+			</intent-filter>
+		</service>
+
+		<provider
+		    android:name=".provider.StationImageProvider"
+		    android:authorities="${applicationId}.stationimages"
+		    android:exported="true" />
+
+		<meta-data
+		    android:name="com.google.android.gms.car.application"
+		    android:resource="@xml/automotive_app_desc" />
 
         <activity
             android:name=".activity.MediaPlayerActivity"
+		    android:enableOnBackInvokedCallback="true"
             android:label="@string/media_player_label"
             android:launchMode="singleTop"
             android:exported="false" >
@@ -223,7 +333,8 @@
         </activity>
         
         <receiver
-            android:name=".receiver.MediaButtonIntentReceiver" >
+            android:name=".receiver.MediaButtonIntentReceiver"
+            android:exported="true" >
             <intent-filter>
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
                 <action android:name="android.media.AUDIO_BECOMING_NOISY" />
@@ -231,7 +342,8 @@
         </receiver>
         
         <receiver
-            android:name=".service.AppWidgetOneProvider" >
+            android:name=".service.AppWidgetOneProvider"
+            android:exported="true" >
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -296,7 +408,9 @@
         <activity
             android:name=".alarm.AlarmAlertFullScreen"
             android:excludeFromRecents="true"
-            android:theme="@android:style/Theme.Wallpaper.NoTitleBar"
+            android:theme="@style/Theme.ServeStream.Alarm"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
             android:launchMode="singleInstance"
             android:taskAffinity=""
             android:configChanges="orientation|keyboardHidden|keyboard|navigation" />
@@ -308,6 +422,7 @@
                 <action android:name="net.sourceforge.servestream.ALARM_ALERT" />
                 <action android:name="net.sourceforge.servestream.ALARM_KILLED" />
                 <action android:name="net.sourceforge.servestream.CANCEL_SNOOZE" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 
@@ -319,6 +434,7 @@
              causes the AlarmAlert activity to pause. -->
         <service
             android:name=".alarm.AlarmKlaxon"
+            android:foregroundServiceType="mediaPlayback"
 			android:description="@string/alarm_klaxon_service_desc"
 			android:exported="false" >                
             <intent-filter>
@@ -327,6 +443,16 @@
         </service>
 
 		<!-- End Alarm Activities -->
+
+        <!-- stores the in-app language choice on Android 12 and older -->
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="autoStoreLocales"
+                android:value="true" />
+        </service>
 
 	</application>
 

@@ -58,16 +58,16 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Message;
 import android.preference.PreferenceManager;
-import android.support.design.widget.FloatingActionButton;
-import android.support.v4.app.DialogFragment;
-import android.support.v4.app.Fragment;
-import android.support.v4.app.FragmentTransaction;
-import android.support.v4.app.ListFragment;
-import android.support.v4.app.LoaderManager;
-import android.support.v4.content.Loader;
-import android.support.v7.app.AppCompatActivity;
-import android.support.v7.view.ActionMode;
-import android.support.v7.widget.PopupMenu;
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import androidx.fragment.app.DialogFragment;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentTransaction;
+import androidx.fragment.app.ListFragment;
+import androidx.loader.app.LoaderManager;
+import androidx.loader.content.Loader;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.view.ActionMode;
+import androidx.appcompat.widget.PopupMenu;
 import android.util.SparseBooleanArray;
 import android.view.LayoutInflater;
 import android.view.Menu;
@@ -135,11 +135,118 @@ public class UrlListFragment extends ListFragment implements
 		mStreamdb = new StreamDatabase(getActivity());
     }
 	
+    private long mImageTarget = -1;
+    private static final String STATE_IMAGE_TARGET = "station_image_target";
+
+    private static final int REQUEST_STATION_IMAGE = 0x51a;
+
+    private void pickStationImage() {
+        Intent intent;
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            // system photo picker, no storage permission needed
+            intent = new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES);
+        } else {
+            intent = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
+                    .addCategory(Intent.CATEGORY_OPENABLE);
+        }
+        try {
+            startActivityForResult(intent, REQUEST_STATION_IMAGE);
+        } catch (android.content.ActivityNotFoundException e) {
+            startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
+                    .addCategory(Intent.CATEGORY_OPENABLE), REQUEST_STATION_IMAGE);
+        }
+    }
+
+    @Override
+    public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode != REQUEST_STATION_IMAGE) {
+            super.onActivityResult(requestCode, resultCode, data);
+            return;
+        }
+        final long target = mImageTarget;
+        mImageTarget = -1;
+        final Uri picked = (resultCode == Activity.RESULT_OK && data != null) ? data.getData() : null;
+        if (picked == null || target < 0 || getActivity() == null) {
+            return;
+        }
+        final Context app = getActivity().getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                final boolean ok = net.sourceforge.servestream.utils.StationImages.save(app, target, picked);
+                mUiHandler.post(new Runnable() {
+                    public void run() {
+                        if (ok) {
+                            updateList();
+                            stationImageChanged(app);
+                        } else if (getActivity() != null) {
+                            Toast.makeText(getActivity(), R.string.station_image_failed, Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private final Handler mUiHandler = new Handler(android.os.Looper.getMainLooper());
+
+    /** Lets the player, mini player and notification pick up the new image. */
+    private static void stationImageChanged(Context c) {
+        net.sourceforge.servestream.utils.Compat.sendInternal(c,
+                new Intent(net.sourceforge.servestream.service.MediaPlaybackService.META_CHANGED));
+        Intent refresh = new Intent(c, net.sourceforge.servestream.service.MediaPlaybackService.class);
+        refresh.setAction(net.sourceforge.servestream.service.MediaPlaybackService.SERVICECMD);
+        refresh.putExtra(net.sourceforge.servestream.service.MediaPlaybackService.CMDNAME, "refreshnotification");
+        net.sourceforge.servestream.utils.ServiceStarter.startServiceSafely(c, refresh);
+    }
+
+    // list scroll position kept across rotation, folding/unfolding and resizing:
+    // the list reloads asynchronously, so the system cannot restore it by itself
+    private int mScrollPos = -1;
+    private int mScrollTop;
+    private static final String STATE_SCROLL_POS = "list_scroll_pos";
+    private static final String STATE_SCROLL_TOP = "list_scroll_top";
+
+    private void rememberScroll() {
+        if (getView() == null) {
+            return;
+        }
+        android.widget.ListView list = getListView();
+        if (list.getCount() == 0) {
+            return;
+        }
+        mScrollPos = list.getFirstVisiblePosition();
+        View first = list.getChildAt(0);
+        mScrollTop = first == null ? 0 : first.getTop() - list.getPaddingTop();
+    }
+
+    @Override
+    public void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putLong(STATE_IMAGE_TARGET, mImageTarget);
+        rememberScroll();
+        outState.putInt(STATE_SCROLL_POS, mScrollPos);
+        outState.putInt(STATE_SCROLL_TOP, mScrollTop);
+    }
+
+    @Override
+    public void onDestroyView() {
+        rememberScroll();
+        super.onDestroyView();
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         
         setRetainInstance(true);
+        if (savedInstanceState != null && mScrollPos < 0) {
+            mScrollPos = savedInstanceState.getInt(STATE_SCROLL_POS, -1);
+            mScrollTop = savedInstanceState.getInt(STATE_SCROLL_TOP, 0);
+        }
+        if (savedInstanceState != null && mImageTarget < 0) {
+            // the picker may outlive our process (big photo apps, low memory)
+            mImageTarget = savedInstanceState.getLong(STATE_IMAGE_TARGET, -1);
+        }
     }
 	
 	@Override
@@ -150,6 +257,27 @@ public class UrlListFragment extends ListFragment implements
 		list.setEmptyView(view.findViewById(android.R.id.empty));
 
 		mFab = (FloatingActionButton) view.findViewById(R.id.fab);
+		if (net.sourceforge.servestream.utils.AppearanceSettings.isMetro()) {
+			// Metro panorama: adding is on the round-icon bar at the bottom
+			mFab.setVisibility(View.GONE);
+		}
+
+		if (net.sourceforge.servestream.utils.AppearanceSettings.isMetro()) {
+			setHasOptionsMenu(true);
+			com.google.android.material.tabs.TabLayout tabs = view.findViewById(R.id.metro_tabs);
+			tabs.setVisibility(View.VISIBLE);
+			tabs.addTab(tabs.newTab().setText(R.string.metro_tab_all), mTab == TAB_ALL);
+			tabs.addTab(tabs.newTab().setText(R.string.metro_tab_favorites), mTab == TAB_FAVORITES);
+			tabs.addTab(tabs.newTab().setText(R.string.metro_tab_recent), mTab == TAB_RECENT);
+			tabs.addOnTabSelectedListener(new com.google.android.material.tabs.TabLayout.OnTabSelectedListener() {
+				public void onTabSelected(com.google.android.material.tabs.TabLayout.Tab tab) {
+					mTab = tab.getPosition();
+					applyFilter();
+				}
+				public void onTabUnselected(com.google.android.material.tabs.TabLayout.Tab tab) { }
+				public void onTabReselected(com.google.android.material.tabs.TabLayout.Tab tab) { }
+			});
+		}
 
 		return view;
 	}
@@ -234,7 +362,9 @@ public class UrlListFragment extends ListFragment implements
 		
 		DragSortController controller = new DragSortController(list);
 		controller.setDragInitMode(DragSortController.ON_DRAG);
-		controller.setDragHandleId(R.id.drag_handle);
+		// Metro: no separate handle (as in the design); the station picture is the handle
+		controller.setDragHandleId(net.sourceforge.servestream.utils.AppearanceSettings.isMetro()
+				? R.id.station_image : R.id.drag_handle);
 		list.setOnTouchListener(controller);
 
 		mFab.setOnClickListener(new View.OnClickListener() {
@@ -246,6 +376,11 @@ public class UrlListFragment extends ListFragment implements
 		});
 
 		mAdapter = new UrlListAdapter(getActivity(), new ArrayList<UriBean>(), this);
+		mAdapter.setOnFavoriteChanged(new Runnable() {
+			public void run() {
+				if (mTab == TAB_FAVORITES) applyFilter();
+			}
+		});
 		setListAdapter(mAdapter);
 	}
 	
@@ -265,9 +400,8 @@ public class UrlListFragment extends ListFragment implements
 				Editor ed = mPreferences.edit();
 				ed.putInt(PreferenceConstants.RATE_APPLICATION_FLAG, rateApplicationFlag);
 				ed.commit();
-				if (rateApplicationFlag == 10) {
-					showDialog(RATE_DIALOG);
-				}
+				// The rating prompt opened the original ServeStream's Play Store page,
+				// which is not this app: it stays off.
 			}
 		}
 	}
@@ -278,7 +412,7 @@ public class UrlListFragment extends ListFragment implements
 		
 		 IntentFilter f = new IntentFilter();
 	     f.addAction(UPDATE_LIST);
-	     getActivity().registerReceiver(mUpdateListListener, f);
+	     net.sourceforge.servestream.utils.Compat.register(getActivity(), mUpdateListListener, f);
 	}
 	
 	@Override
@@ -421,6 +555,9 @@ public class UrlListFragment extends ListFragment implements
 		if (bluetoothAdapter == null) {
 			menu.removeItem(R.id.menu_autostart_on_bluetooth);
 		}
+		if (!net.sourceforge.servestream.utils.StationImages.has(getActivity(), mSelectedMenuItem.getId())) {
+			menu.removeItem(R.id.menu_item_remove_image);
+		}
         popup.setOnMenuItemClickListener(mPopupMenuOnMenuItemClickListener);
         popup.show();
     }
@@ -444,6 +581,7 @@ public class UrlListFragment extends ListFragment implements
 					.setPositiveButton(R.string.confirm_label, new DialogInterface.OnClickListener() {
 						public void onClick(DialogInterface dialog, int which) {
 							mStreamdb.deleteUri(mSelectedMenuItem);
+							net.sourceforge.servestream.utils.StationImages.delete(getActivity(), mSelectedMenuItem.getId());
 							ContentResolver resolver = getActivity().getContentResolver();
 							resolver.update(
 									Alarm.Columns.CONTENT_URI,
@@ -464,6 +602,15 @@ public class UrlListFragment extends ListFragment implements
 					intent.setType("text/plain");
 					intent.putExtra(Intent.EXTRA_TEXT, getString(R.string.share_signature, url, appName));
 					startActivity(Intent.createChooser(intent, getString(R.string.share_label)));
+					return true;
+				case R.id.menu_item_set_image:
+					mImageTarget = mSelectedMenuItem.getId();
+					pickStationImage();
+					return true;
+				case R.id.menu_item_remove_image:
+					net.sourceforge.servestream.utils.StationImages.delete(getActivity(), mSelectedMenuItem.getId());
+					updateList();
+					stationImageChanged(getActivity().getApplicationContext());
 					return true;
 				case R.id.menu_autostart_on_bluetooth:
 			        SharedPreferences prefs = getActivity().getSharedPreferences(BluetoothOptionsActivity.PREFS_NAME, Context.MODE_PRIVATE);
@@ -492,11 +639,162 @@ public class UrlListFragment extends ListFragment implements
 
 	@Override
 	public void onLoadFinished(Loader<List<UriBean>> loader, List<UriBean> data) {
-		// Set the new data in the adapter.
+		// keep the scroll position: a saved one after the screen was recreated,
+		// otherwise the current one (the list reloads every time it comes back)
+		final android.widget.ListView list = getView() != null ? getListView() : null;
+		int keepPos = -1;
+		int keepTop = 0;
+		if (mScrollPos >= 0) {
+			keepPos = mScrollPos;
+			keepTop = mScrollTop;
+		} else if (list != null && list.getChildCount() > 0 && mAdapter.getCount() > 0) {
+			keepPos = list.getFirstVisiblePosition();
+			keepTop = list.getChildAt(0).getTop() - list.getPaddingTop();
+		}
+
+		// Set the new data in the adapter (Metro: only what the tab / search shows).
+		mAll = new ArrayList<UriBean>(data);
+		data = filtered();
+        mAdapter.setNotifyOnChange(false);
         mAdapter.clear();
 		for (int i = 0; i < data.size(); i++) {
 			mAdapter.add(data.get(i));
 		}
+		mAdapter.notifyDataSetChanged();
+		updateMetroListState();
+
+		if (list != null && keepPos >= 0 && data.size() > 0) {
+			final int pos = Math.min(keepPos, data.size() - 1);
+			final int top = keepTop;
+			list.setSelectionFromTop(pos, top);
+			// once more after the list has been laid out with the new items
+			list.post(new Runnable() {
+				public void run() {
+					list.setSelectionFromTop(pos, top);
+					mScrollPos = -1;
+				}
+			});
+		}
+	}
+
+	// ---- Metro: tabs, favourites, search ----
+
+	public static final int TAB_ALL = 0, TAB_FAVORITES = 1, TAB_RECENT = 2;
+	private int mTab = TAB_ALL;
+	private String mQuery = "";
+	private List<UriBean> mAll = new ArrayList<UriBean>();
+
+	/** Metro panorama: search text typed in its search box. */
+	public void setMetroQuery(String query) {
+		mQuery = query == null ? "" : query;
+		applyFilter();
+	}
+
+	/** Metro panorama: show a tab (All / Favourites / Recent). */
+	public void selectMetroTab(int tab) {
+		mTab = tab;
+		if (getView() != null) {
+			com.google.android.material.tabs.TabLayout tabs = getView().findViewById(R.id.metro_tabs);
+			if (tabs != null && tabs.getTabAt(tab) != null) tabs.getTabAt(tab).select();
+		}
+		applyFilter();
+	}
+
+	/** Metro panorama: open an address the way a link does. */
+	public void openMetroUri(String uri) {
+		if (uri != null && getView() != null) processUri(uri);
+	}
+
+	/** For tests: the tab shown. */
+	public int getMetroTab() {
+		return mTab;
+	}
+
+	private List<UriBean> filtered() {
+		if (!net.sourceforge.servestream.utils.AppearanceSettings.isMetro()) {
+			return mAll;
+		}
+		List<UriBean> out = new ArrayList<UriBean>();
+		String q = mQuery == null ? "" : mQuery.trim().toLowerCase(java.util.Locale.ROOT);
+		for (UriBean u : mAll) {
+			if (mTab == TAB_FAVORITES && !u.isFavorite()) continue;
+			if (mTab == TAB_RECENT && u.getLastConnect() <= 0) continue;
+			if (q.length() > 0) {
+				String name = u.getNickname() == null ? "" : u.getNickname().toLowerCase(java.util.Locale.ROOT);
+				String url = u.getUri() == null ? "" : u.getUri().toString().toLowerCase(java.util.Locale.ROOT);
+				if (!name.contains(q) && !url.contains(q)) continue;
+			}
+			out.add(u);
+		}
+		if (mTab == TAB_RECENT) {
+			java.util.Collections.sort(out, new java.util.Comparator<UriBean>() {
+				public int compare(UriBean a, UriBean b) {
+					return Long.compare(b.getLastConnect(), a.getLastConnect());
+				}
+			});
+		}
+		return out;
+	}
+
+	private void applyFilter() {
+		if (mAdapter == null) return;
+		List<UriBean> data = filtered();
+		mAdapter.setNotifyOnChange(false);
+		mAdapter.clear();
+		for (UriBean u : data) mAdapter.add(u);
+		mAdapter.notifyDataSetChanged();
+		updateMetroListState();
+	}
+
+	/** Drag sorting only on the full list; an empty text that fits the tab. */
+	private void updateMetroListState() {
+		if (getView() == null || !net.sourceforge.servestream.utils.AppearanceSettings.isMetro()) return;
+		boolean full = mTab == TAB_ALL && (mQuery == null || mQuery.trim().length() == 0);
+		((DragSortListView) getListView()).setDragEnabled(full);
+		android.widget.TextView empty = getView().findViewById(android.R.id.empty);
+		if (empty != null) {
+			int text = R.string.no_urls_label;
+			if (mQuery != null && mQuery.trim().length() > 0) text = R.string.metro_empty_search;
+			else if (mTab == TAB_FAVORITES) text = R.string.metro_empty_favorites;
+			else if (mTab == TAB_RECENT) text = R.string.metro_empty_recent;
+			empty.setText(text);
+		}
+	}
+
+	@Override
+	public void onCreateOptionsMenu(Menu menu, MenuInflater inflater) {
+		super.onCreateOptionsMenu(menu, inflater);
+		if (!net.sourceforge.servestream.utils.AppearanceSettings.isMetro()
+				|| menu.findItem(R.id.menu_item_search_stations) != null) {
+			return;
+		}
+		MenuItem item = menu.add(Menu.NONE, R.id.menu_item_search_stations, 0, R.string.metro_search_stations);
+		item.setIcon(R.drawable.ic_m3_search);
+		item.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM | MenuItem.SHOW_AS_ACTION_COLLAPSE_ACTION_VIEW);
+		androidx.appcompat.widget.SearchView search = new androidx.appcompat.widget.SearchView(
+				((androidx.appcompat.app.AppCompatActivity) getActivity()).getSupportActionBar().getThemedContext());
+		search.setQueryHint(getString(R.string.metro_search_stations));
+		search.setOnQueryTextListener(new androidx.appcompat.widget.SearchView.OnQueryTextListener() {
+			public boolean onQueryTextSubmit(String query) {
+				return true;
+			}
+			public boolean onQueryTextChange(String text) {
+				mQuery = text;
+				applyFilter();
+				return true;
+			}
+		});
+		item.setActionView(search);
+		item.setOnActionExpandListener(new MenuItem.OnActionExpandListener() {
+			public boolean onMenuItemActionExpand(MenuItem i) {
+				return true;
+			}
+			public boolean onMenuItemActionCollapse(MenuItem i) {
+				mQuery = "";
+				applyFilter();
+				return true;
+			}
+		});
 	}
 
 	@Override
@@ -541,6 +839,8 @@ public class UrlListFragment extends ListFragment implements
 			        
 			        for (int i = 0; i < selectedItems.size(); i++) {
 			        	mStreamdb.deleteUri(selectedItems.get(i));
+			        	// the picture goes with the station (a new station may reuse its number)
+			        	net.sourceforge.servestream.utils.StationImages.delete(getActivity(), selectedItems.get(i).getId());
 			        }
 			        
 					mode.finish(); // Action picked, so close the CAB

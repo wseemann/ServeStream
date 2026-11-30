@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Real" theme: Windows 9x era streaming player look (grey 3D windows darker than the classic theme on
+     every screen, dark-to-blue title bars, square 3D buttons, blue channel buttons, labelled
+     title / artist / clip fields, green-on-black status display).
+     The player screen has its own layout (activity_media_player_real). -->
+<resources>
+    <color name="real_face">#B4B4B4</color>
+    <color name="real_face_light">#D6D6D6</color>
+    <color name="real_light">#FFFFFF</color>
+    <color name="real_shadow">#707070</color>
+    <color name="real_dark">#404040</color>
+    <color name="real_title">#000080</color>
+    <color name="real_title_end">#1084D0</color>
+    <color name="real_channel_blue">#2B529F</color>
+
+    <!-- G2 title bar colours -->
+    <color name="real_g2_deep">#20262E</color>
+    <color name="real_g2_lo">#14181D</color>
+    <color name="real_g2_blue_dark">#1C4B94</color>
+
+    <style name="ShapeAppearance.ServeStream.Real.Channel" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">0dp</item>
+    </style>
+
+    <style name="ThemeOverlay.ServeStream.Real" parent="">
+        <item name="settingsDropdownBackground">@drawable/settings_dropdown_box_square</item>
+        <!-- colours: one grey, darker than the classic theme, for every screen -->
+        <item name="colorPrimary">@color/real_title</item>
+        <item name="colorOnPrimary">@color/real_light</item>
+        <item name="colorPrimaryContainer">@color/real_title</item>
+        <item name="colorOnPrimaryContainer">@color/real_light</item>
+        <item name="colorSecondary">@color/real_title</item>
+        <item name="colorOnSecondary">@color/real_light</item>
+        <item name="colorSecondaryContainer">@color/real_face</item>
+        <item name="colorOnSecondaryContainer">#000000</item>
+        <item name="colorTertiary">@color/real_title</item>
+        <item name="colorSurface">@color/real_face</item>
+        <item name="colorOnSurface">#000000</item>
+        <item name="colorSurfaceVariant">@color/real_face</item>
+        <item name="colorOnSurfaceVariant">#202020</item>
+        <item name="colorSurfaceContainerLowest">@color/real_light</item>
+        <item name="colorSurfaceContainerLow">@color/real_face</item>
+        <item name="colorSurfaceContainer">@color/real_face</item>
+        <item name="colorSurfaceContainerHigh">@color/real_face</item>
+        <item name="colorSurfaceContainerHighest">@color/real_face</item>
+        <item name="colorSurfaceBright">@color/real_face</item>
+        <item name="colorSurfaceDim">@color/real_face</item>
+        <item name="colorOutline">@color/real_shadow</item>
+        <item name="colorOutlineVariant">@color/real_shadow</item>
+        <item name="android:colorBackground">@color/real_face</item>
+        <item name="android:windowBackground">@color/real_face</item>
+        <item name="android:textColorPrimary">#000000</item>
+        <item name="android:textColorSecondary">#202020</item>
+        <item name="colorOnBackground">#000000</item>
+        <item name="colorSurfaceInverse">#303030</item>
+        <item name="colorOnSurfaceInverse">@color/real_light</item>
+        <item name="android:textColorTertiary">#404040</item>
+        <item name="android:textColorHint">@color/real_shadow</item>
+        <item name="android:textColorPrimaryInverse">@color/real_light</item>
+        <item name="colorControlNormal">#202020</item>
+        <item name="colorControlHighlight">#33000000</item>
+        <item name="colorControlActivated">@color/real_title</item>
+        <item name="elevationOverlayEnabled">false</item>
+        <item name="toolbarStyle">@style/Widget.ServeStream.Real.G2.Toolbar</item>
+        <item name="actionBarStyle">@style/Widget.ServeStream.Real.G2.ActionBar</item>
+        <item name="actionBarTheme">@style/ThemeOverlay.ServeStream.Classic.TitleBar</item>
+        <item name="materialButtonStyle">@style/Widget.ServeStream.Real.Button</item>
+        <item name="borderlessButtonStyle">@style/Widget.ServeStream.Real.Button</item>
+        <item name="navigationViewStyle">@style/Widget.ServeStream.Real.NavigationView</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.ServeStream.Real.Dialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.ServeStream.Real.Dialog</item>
+        <item name="android:listDivider">@drawable/classic_divider</item>
+        <item name="divider_horizontal">@drawable/classic_divider</item>
+        <item name="nav_drawer_background">@color/real_face</item>
+        <item name="now_playing_item_color">@color/real_title</item>
+        <!-- square windows -->
+        <item name="shapeAppearanceCornerExtraSmall">@style/ShapeAppearance.ServeStream.Square</item>
+        <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.ServeStream.Square</item>
+        <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.ServeStream.Square</item>
+        <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.ServeStream.Square</item>
+        <item name="shapeAppearanceCornerExtraLarge">@style/ShapeAppearance.ServeStream.Square</item>
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.ServeStream.Square</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.ServeStream.Square</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.ServeStream.Square</item>
+        <item name="stationImageShape">@style/ShapeAppearance.ServeStream.Square</item>
+        <item name="playerArtCorner">0dp</item>
+        <item name="appLogo">@drawable/app_logo_real</item>
+        <!-- player (fragment part): black video area and labelled fields -->
+        <item name="playerArtAreaBackground">@android:color/black</item>
+        <item name="playerArtCardStyle">@style/Widget.ServeStream.Classic.Screen</item>
+        <item name="playerInfoBackground">@null</item>
+        <item name="playerInfoVisibility">2</item>
+        <item name="playerFieldsVisibility">0</item>
+        <item name="ic_av_play_over_video_large">@drawable/real_playpause</item>
+        <item name="ic_av_pause_over_video_large">@drawable/real_playpause</item>
+        <item name="floatingActionButtonStyle">@style/Widget.ServeStream.Real.Fab</item>
+    </style>
+
+    <style name="Widget.ServeStream.Real.Toolbar" parent="Widget.Material3.Toolbar">
+        <item name="android:background">@drawable/real_titlebar</item>
+        <item name="titleTextColor">@color/real_light</item>
+        <item name="subtitleTextColor">@color/real_light</item>
+        <item name="navigationIconTint">@color/real_light</item>
+        <item name="titleTextAppearance">@style/TextAppearance.ServeStream.Classic.Title</item>
+        <item name="materialThemeOverlay">@style/ThemeOverlay.ServeStream.Classic.TitleBar</item>
+    </style>
+
+    <style name="Widget.ServeStream.Real.ActionBar" parent="Widget.Material3.ActionBar.Solid">
+        <item name="background">@drawable/real_titlebar</item>
+        <item name="elevation">0dp</item>
+        <item name="titleTextStyle">@style/TextAppearance.ServeStream.Classic.Title</item>
+    </style>
+
+
+    <!-- the add button looks like the old blue channel buttons -->
+    <style name="Widget.ServeStream.Real.Fab" parent="Widget.Material3.FloatingActionButton.Primary">
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.ServeStream.Real.Channel</item>
+        <item name="backgroundTint">@color/real_channel_blue</item>
+        <item name="tint">@color/real_light</item>
+        <item name="rippleColor">@color/real_title</item>
+        <item name="elevation">3dp</item>
+    </style>
+
+    <style name="Widget.ServeStream.Real.NavigationView" parent="Widget.Material3.NavigationView">
+        <item name="android:background">@color/real_face</item>
+        <item name="drawerLayoutCornerSize">0dp</item>
+        <item name="itemShapeAppearanceOverlay">@style/ShapeAppearance.ServeStream.Square</item>
+        <item name="itemShapeFillColor">@color/real_nav_fill</item>
+        <item name="itemTextColor">@color/real_nav_text</item>
+        <item name="itemIconTint">@color/real_nav_text</item>
+    </style>
+
+    <style name="ThemeOverlay.ServeStream.Real.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">@color/real_face</item>
+        <item name="colorSurfaceContainerHigh">@color/real_face</item>
+        <item name="colorOnSurface">#000000</item>
+        <item name="colorOnSurfaceVariant">#000000</item>
+        <item name="colorPrimary">@color/real_title</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.ServeStream.Square</item>
+        <item name="shapeAppearanceCornerExtraLarge">@style/ShapeAppearance.ServeStream.Square</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.ServeStream.Real.DialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.ServeStream.Real.DialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.ServeStream.Real.DialogButton</item>
+    </style>
+
+
+
+
+
+    <style name="Widget.ServeStream.Real.G2.Toolbar" parent="Widget.ServeStream.Real.Toolbar">
+        <item name="android:background">@drawable/real_g2_titlebar</item>
+    </style>
+
+    <style name="Widget.ServeStream.Real.G2.ActionBar" parent="Widget.ServeStream.Real.ActionBar">
+        <item name="background">@drawable/real_g2_titlebar</item>
+    </style>
+
+
+
+
+
+    <!-- square 3D buttons on the darker grey face -->
+    <style name="Widget.ServeStream.Real.Button" parent="Widget.ServeStream.Classic.Button">
+        <item name="android:background">@drawable/real_button</item>
+    </style>
+
+    <style name="Widget.ServeStream.Real.DialogButton" parent="Widget.ServeStream.Real.Button">
+        <item name="android:minWidth">88dp</item>
+        <item name="android:layout_marginStart">8dp</item>
+    </style>
+</resources>

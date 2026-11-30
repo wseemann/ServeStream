@@ -20,6 +20,8 @@ package net.sourceforge.servestream.media;
 import android.content.Context;
 import android.media.MediaPlayer;
 import android.os.Handler;
+import android.os.Looper;
+import android.widget.Toast;
 import android.os.Message;
 import android.util.Log;
 
@@ -50,6 +52,8 @@ public final class MultiPlayer implements HTTPRequestListener {
 	private FFmpegMediaPlayer mFFmpegMediaPlayer;
 	private AbstractMediaPlayer mMediaPlayer = mNativeMediaPlayer;
     private boolean mIsInitialized = false;
+    private String mStreamPath = null;
+    private boolean mFallbackTried = false;
 
     /**
      * Default constructor
@@ -58,8 +62,15 @@ public final class MultiPlayer implements HTTPRequestListener {
     	
     }
 
-    public MultiPlayer(Context context) {
+    private Context mContext;
 
+    public MultiPlayer(Context context) {
+        mContext = context == null ? null : context.getApplicationContext();
+    }
+
+    private void debugToast(final String message) {
+        // diagnostics only go to logcat now
+        Log.d(TAG, message);
     }
     
     public void setDataSource(Context context, long id) {
@@ -67,6 +78,8 @@ public final class MultiPlayer implements HTTPRequestListener {
     }
     
     public void setDataSource(String path, boolean useFFmpegPlayer) {
+    	mStreamPath = path;
+    	mFallbackTried = false;
     	setDataSource(null, path, -1, false, useFFmpegPlayer, null);
     }
     
@@ -108,6 +121,11 @@ public final class MultiPlayer implements HTTPRequestListener {
             Log.v(TAG, "Preparing media player");
         } catch (IOException ex) {
         	Log.v(TAG, "Error initializing media player");
+            mIsInitialized = false;
+            sendErrorMessage(0);
+        } catch (IllegalStateException ex) {
+        	Log.v(TAG, "Error initializing media player");
+        	debugToast("Player init error: " + ex);
             mIsInitialized = false;
             sendErrorMessage(0);
         } catch (IllegalArgumentException ex) {
@@ -181,6 +199,22 @@ public final class MultiPlayer implements HTTPRequestListener {
         public boolean onError(AbstractMediaPlayer mp, int what, int extra) {
         	Log.i(TAG, "onErrorListener called");
         	Log.d(TAG, "Error: " + what + "," + extra);
+        	final boolean wasFFmpeg = mp instanceof FFmpegMediaPlayer;
+        	debugToast("Player error " + what + "," + extra + " (" + (wasFFmpeg ? "FFmpeg" : "system") + " player)");
+        	
+        	// Retry a failed network stream once with the other player
+        	if (!mFallbackTried && mStreamPath != null &&
+        			(mStreamPath.startsWith(HTTP.getProtocolName()) || mStreamPath.startsWith(HTTPS.getProtocolName()))) {
+        		mFallbackTried = true;
+        		final String path = mStreamPath;
+        		debugToast("Retrying with " + (wasFFmpeg ? "system" : "FFmpeg") + " player");
+        		new Handler(Looper.getMainLooper()).post(new Runnable() {
+        			public void run() {
+        				setDataSource(null, path, -1, false, !wasFFmpeg, "fallback");
+        			}
+        		});
+        		return true;
+        	}
         	
             switch (what) {
             	case MediaPlayer.MEDIA_ERROR_SERVER_DIED:
@@ -291,6 +325,9 @@ public final class MultiPlayer implements HTTPRequestListener {
 	@Override
 	public void onContentTypeObtained(String path, boolean useFFmpegPlayer, 
 			String contentType) {
+		// path may be the stream an API address pointed to: a retry with the
+		// other player must use that, not the API address
+		mStreamPath = path;
 		if (contentType.equalsIgnoreCase("video/x-ms-asf") || 
 				contentType.equalsIgnoreCase("application/vnd.ms-asf")) {
 			path = path.replace(HTTP.getProtocolName(), MMSH.getProtocolName());
@@ -299,12 +336,19 @@ public final class MultiPlayer implements HTTPRequestListener {
 				contentType.equals("audio/3gpp2")) {
 			useFFmpegPlayer = true;
 		}
-		
+
+		// The bundled FFmpeg (with TLS) handles Shoutcast/Icecast streams that the
+		// platform player often rejects; the platform player stays as fallback.
+		useFFmpegPlayer = true;
+
+		debugToast("Content-Type: " + contentType + " (" + (useFFmpegPlayer ? "FFmpeg" : "system") + " player)");
 		setDataSource(null, path, -1, false, useFFmpegPlayer, contentType);
 	}
 
 	@Override
 	public void onHTTPRequestError(String path, boolean useFFmpegPlayer) {
+		mStreamPath = path;
+		debugToast("Could not read the stream content type");
 		setDataSource(null, path, -1, false, useFFmpegPlayer, "");
 	}
 	

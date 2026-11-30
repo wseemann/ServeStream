@@ -42,9 +42,9 @@ import android.os.AsyncTask;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Message;
-import android.support.v4.app.DialogFragment;
-import android.support.v4.app.Fragment;
-import android.support.v4.app.FragmentTransaction;
+import androidx.fragment.app.DialogFragment;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentTransaction;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -262,7 +262,13 @@ public class AddUrlFragment extends Fragment implements LoadingDialogListener {
 			try { 
 				transport.connect();
 				
-				parser.parse(mUri.getScrubbedUri().toString(), transport.getContentType(), transport.getConnection(), playlist);
+				net.sourceforge.servestream.utils.StreamPointer.Peek peek =
+						net.sourceforge.servestream.utils.StreamPointer.peek(transport.getContentType(), transport.getConnection());
+				if (peek.target != null) {
+					// an API address naming the real stream: save the API address itself
+					throw new IOException("stream pointer");
+				}
+				parser.parse(mUri.getScrubbedUri().toString(), transport.getContentType(), peek.rest, playlist);
 				
 				for (int i = 0; i < playlist.getPlaylistEntries().size(); i++) {
 					PlaylistEntry entry = playlist.getPlaylistEntries().get(i);

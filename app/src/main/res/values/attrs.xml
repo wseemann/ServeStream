@@ -37,4 +37,35 @@
     <attr name="now_playing_item_color" format="color" />
     
     <attr name="nav_drawer_background" format="color"/>
+
+    <!-- theme-dependent shapes (square in the classic theme) -->
+    <attr name="stationImageShape" format="reference" />
+    <attr name="playerArtCorner" format="dimension" />
+    <attr name="appLogo" format="reference" />
+
+    <!-- player screen look (the platinum theme dresses it like a late-90s desktop player) -->
+    <attr name="playerBackground" format="reference" />
+    <attr name="playerTimeStripBackground" format="reference" />
+    <attr name="playerTimeStripPadding" format="dimension" />
+    <attr name="playerTimeTextColor" format="color" />
+    <attr name="playerTimeTextAppearance" format="reference" />
+    <attr name="playerSeekBarStyle" format="reference" />
+    <attr name="playerButtonRowBackground" format="reference" />
+    <attr name="playerButtonRowPadding" format="dimension" />
+    <attr name="playerSmallButtonStyle" format="reference" />
+    <attr name="playerPlayButtonBackground" format="reference" />
+    <attr name="playerPlayButtonPadding" format="dimension" />
+    <attr name="playerArtCardStyle" format="reference" />
+    <attr name="playerArtAreaBackground" format="reference" />
+    <attr name="playerInfoBackground" format="reference" />
+    <!-- visibility values: 0 = visible, 2 = gone -->
+    <attr name="playerInfoVisibility" format="integer" />
+    <attr name="playerFieldsVisibility" format="integer" />
+    <attr name="playerTimeRowVisibility" format="integer" />
+    <attr name="playerLcdVisibility" format="integer" />
+    <!-- Metro: panel colour (boxes, inactive tiles) and the selected list row -->
+    <attr name="metroPanel" format="color" />
+    <attr name="metroSelectedRow" format="color" />
+    <!-- settings screen: box behind the theme / language choice -->
+    <attr name="settingsDropdownBackground" format="reference" />
 </resources>

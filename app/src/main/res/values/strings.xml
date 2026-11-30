@@ -327,5 +327,86 @@
     <string name="navigation_drawer_open">Open navigation drawer</string>
     <string name="navigation_drawer_close">Close navigation drawer</string>
 
+    <string name="backup_no_data">There are no stations to back up.</string>
+    <string name="backup_done">Backed up %d stations.</string>
+    <string name="backup_failed">Backup failed.</string>
+    <string name="restore_done">Restored %d new stations.</string>
+    <string name="backup_images">Including %d station images.</string>
+    <string name="restore_images">Restored %d station images.</string>
+    <string name="restore_no_images">This backup file has no station images (made before version 2.4.6?).</string>
+    <string name="restore_failed">Restore failed.</string>
+    <string name="pref_theme_title">Theme</string>
+    <string name="theme_system">System default</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_classic">Classic (90s PC)</string>
+    <string name="theme_platinum">Platinum (90s Mac style)</string>
+    <string name="theme_metro_dark">Metro Dark</string>
+    <string name="theme_metro_light">Metro Light</string>
+    <string name="theme_real">Real (90s streaming player style)</string>
+    <string name="real_label_title">Title:</string>
+    <string name="real_label_artist">Artist:</string>
+    <string name="real_label_clip">Clip:</string>
+    <string name="real_lcd_live">Live</string>
+    <string name="real_lcd_clip">Clip</string>
+    <string name="real_lcd_playing">Playing</string>
+    <string name="real_lcd_paused">Paused</string>
+    <string name="real_lcd_stopped">Stopped</string>
+    <string name="pref_language_title">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_korean" translatable="false">한국어</string>
+    <string name="pref_pauseonfocusloss_title">Pause for other apps\' audio</string>
+    <string name="pref_pauseonfocusloss_summary">Pause when another app starts playing sound. Turn off to keep the radio playing.</string>
+    <string name="set_station_image">Set station image</string>
+    <string name="remove_station_image">Remove station image</string>
+    <string name="station_image_failed">Could not use that image.</string>
+    <string name="bluetooth_permission_needed">Allow \"Nearby devices\" to choose Bluetooth devices here.</string>
+    <string name="exact_alarm_title">Ring at the exact time?</string>
+    <string name="exact_alarm_message">Without the \"Alarms &amp; reminders\" permission Android may ring the radio alarm a few minutes late. Allow it in the next screen.</string>
+    <string name="exact_alarm_allow">Allow</string>
+    <string name="metro_tile_stations">Stations</string>
+    <string name="metro_tile_stations_sub">My station list</string>
+    <string name="metro_tile_browse">Browse</string>
+    <string name="metro_tile_browse_sub">Search and add streams</string>
+    <string name="metro_tile_alarm">Alarm</string>
+    <string name="metro_tile_alarm_sub">Wake up to radio</string>
+    <string name="metro_tile_now_playing">Now playing</string>
+    <string name="metro_tile_now_playing_none">Nothing playing</string>
+    <string name="metro_tile_settings">Settings</string>
+    <string name="metro_tile_about">About</string>
+    <string name="metro_nothing_playing">Nothing is playing right now</string>
+    <string name="metro_tab_all">All</string>
+    <string name="metro_tab_favorites">Favorites</string>
+    <string name="metro_tab_recent">Recent</string>
+    <string name="metro_favorite_add">Add to favorites</string>
+    <string name="metro_favorite_remove">Remove from favorites</string>
+    <string name="metro_search_stations">Search stations</string>
+    <string name="metro_empty_favorites">Tap the star to add a favorite</string>
+    <string name="metro_empty_recent">No stations played yet</string>
+    <string name="metro_empty_search">No matching stations</string>
+    <string name="metro_player_header" translatable="false">servestream</string>
+    <string name="metro_live">LIVE</string>
+    <string name="metro_np_hint">Tap a station to play it</string>
+    <string name="metro_more">More options</string>
+    <string name="metro_volume">Volume</string>
+    <string name="metro_explore_add_sub">Add a new station</string>
+    <string name="metro_explore_search_sub">Find by name or address</string>
+    <string name="metro_explore_fav_sub">Your saved stations</string>
+    <string name="metro_by">by %1$s</string>
+    <string name="metro_set_display_sub">Theme, language</string>
+    <string name="metro_set_general_sub">Auto-save URLs</string>
+    <string name="metro_set_playback_sub">Player, FFmpeg, Wi-Fi, metadata</string>
+    <string name="metro_set_bluetooth_sub">Metadata, Bluetooth options</string>
+    <string name="metro_set_social_sub">Last.fm scrobbling</string>
+    <string name="metro_set_backup_sub">JSON backup and restore</string>
+    <string name="metro_set_about_sub">Version and licences</string>
+    <string name="metro_searching">Searching</string>
+    <!-- Metro panorama section titles: lower case English as on Windows Phone -->
+    <string name="metro_pivot_stations" translatable="false">stations</string>
+    <string name="metro_pivot_now_playing" translatable="false">now playing</string>
+    <string name="metro_pivot_explore" translatable="false">explore</string>
+    <string name="metro_pivot_alarms" translatable="false">alarms</string>
+    <string name="metro_pivot_settings" translatable="false">settings</string>
 </resources>
 

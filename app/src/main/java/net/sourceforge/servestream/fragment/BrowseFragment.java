@@ -46,12 +46,12 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Message;
-import android.support.v4.app.DialogFragment;
-import android.support.v4.app.Fragment;
-import android.support.v4.app.FragmentTransaction;
-import android.support.v4.app.ListFragment;
-import android.support.v4.widget.SwipeRefreshLayout;
-import android.support.v7.widget.PopupMenu;
+import androidx.fragment.app.DialogFragment;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentTransaction;
+import androidx.fragment.app.ListFragment;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+import androidx.appcompat.widget.PopupMenu;
 import android.util.SparseArray;
 import android.view.ContextMenu;
 import android.view.Menu;
@@ -211,7 +211,7 @@ public class BrowseFragment extends ListFragment implements
 					.setPositiveButton(R.string.confirm_label, new DialogInterface.OnClickListener() {
 						public void onClick(DialogInterface dialog, int which) {
                             saveUri(uri);
-                            BrowseFragment.this.getActivity().sendBroadcast(new Intent(UrlListFragment.UPDATE_LIST));
+                            net.sourceforge.servestream.utils.Compat.sendInternal(BrowseFragment.this.getActivity(), new Intent(UrlListFragment.UPDATE_LIST));
 						}
 						})
 					.setNegativeButton(android.R.string.cancel, null).create().show();
@@ -374,6 +374,11 @@ public class BrowseFragment extends ListFragment implements
     	}
     }
     
+	/** Metro panorama: is there a folder above this one to go back to? */
+	public boolean canGoUp() {
+		return mStepsBack > 0;
+	}
+
 	public void onBackKeyPressed() {
 		if (mStepsBack > 0) {
 			upOneLevel();
@@ -489,7 +494,7 @@ public class BrowseFragment extends ListFragment implements
 			switch (item.getItemId()) {
 				case R.id.menu_item_save:
 					saveUri(mSelectedMenuItem);
-                    BrowseFragment.this.getActivity().sendBroadcast(new Intent(UrlListFragment.UPDATE_LIST));
+                    net.sourceforge.servestream.utils.Compat.sendInternal(BrowseFragment.this.getActivity(), new Intent(UrlListFragment.UPDATE_LIST));
 					return true;
 				case R.id.menu_item_view_url:
 					final String streamURL = mSelectedMenuItem.getUri().toString();

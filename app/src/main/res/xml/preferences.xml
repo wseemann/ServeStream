@@ -33,6 +33,28 @@
     </PreferenceCategory>-->
     
 	<PreferenceCategory
+		android:title="@string/pref_ui_category" >
+
+		<net.sourceforge.servestream.preference.ValueBoxListPreference
+			android:key="ui_theme"
+			android:title="@string/pref_theme_title"
+			android:entries="@array/ui_theme_entries"
+			android:entryValues="@array/ui_theme_values"
+			android:defaultValue="system"
+			android:summary="%s" />
+
+		<net.sourceforge.servestream.preference.ValueBoxListPreference
+			android:key="ui_language"
+			android:title="@string/pref_language_title"
+			android:entries="@array/ui_language_entries"
+			android:entryValues="@array/ui_language_values"
+			android:defaultValue="system"
+			android:persistent="false"
+			android:summary="%s" />
+
+	</PreferenceCategory>
+
+	<PreferenceCategory
 		android:title="@string/pref_general_settings_category" >
 
 		<CheckBoxPreference
@@ -70,6 +92,12 @@
 			android:summary="@string/pref_wifilock_summary"
 			android:defaultValue="true" />
 			
+		<CheckBoxPreference
+			android:key="pauseonfocusloss"
+			android:title="@string/pref_pauseonfocusloss_title"
+			android:summary="@string/pref_pauseonfocusloss_summary"
+			android:defaultValue="true" />
+
 		<CheckBoxPreference
 			android:key="headphonepause"
 			android:title="@string/pref_headphonepause_title"
@@ -124,34 +152,25 @@
 	</PreferenceCategory>
 	    
 	<PreferenceCategory
-		android:title="@string/other_pref" >
-	
-		<PreferenceScreen
-    		android:title="@string/pref_backup_and_restore"
-        	android:persistent="false" >   
-	    
-	    	<Preference
-	        	android:key="backup"
-	        	android:title="@string/pref_backup" >
-			</Preference>
-	
-	    	<Preference
-	        	android:key="restore"
-	        	android:title="@string/pref_restore" >
-			</Preference>
-	    	
-    	</PreferenceScreen>
-	
-		<Preference 
-	    	android:key="about"
-			android:title="@string/about_pref" >
-		</Preference>
-	
-    	<Preference
-        	android:key="donate"
-			android:title="@string/pref_donate" >
-    	</Preference>
+		android:title="@string/pref_backup_and_restore" >
+
+		<Preference
+			android:key="backup"
+			android:title="@string/pref_backup" />
+
+		<Preference
+			android:key="restore"
+			android:title="@string/pref_restore" />
 
 	</PreferenceCategory>
-    		
+
+	<PreferenceCategory
+		android:title="@string/other_pref" >
+
+		<Preference
+			android:key="about"
+			android:title="@string/about_pref" />
+
+	</PreferenceCategory>
+
 </PreferenceScreen>

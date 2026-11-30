@@ -22,6 +22,8 @@ import net.sourceforge.servestream.adapter.NavigationDrawerAdapter.ItemAccess;
 import net.sourceforge.servestream.fragment.AlarmClockFragment;
 import net.sourceforge.servestream.fragment.BrowseFragment;
 import net.sourceforge.servestream.fragment.UrlListFragment;
+import net.sourceforge.servestream.fragment.MetroHomeFragment;
+import net.sourceforge.servestream.fragment.MetroNowPaneFragment;
 import net.sourceforge.servestream.fragment.UrlListFragment.BrowseIntentListener;
 import net.sourceforge.servestream.preference.UserPreferences;
 import net.sourceforge.servestream.utils.DownloadScannerDialog;
@@ -37,20 +39,22 @@ import android.content.ServiceConnection;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
-import android.support.design.widget.NavigationView;
-import android.support.v4.app.ActivityCompat;
-import android.support.v4.app.DialogFragment;
-import android.support.v4.app.Fragment;
-import android.support.v4.app.FragmentManager;
-import android.support.v4.app.FragmentTransaction;
-import android.support.v4.content.ContextCompat;
-import android.support.v4.view.GravityCompat;
-import android.support.v4.widget.DrawerLayout;
-import android.support.v7.app.AppCompatActivity;
-import android.support.v7.widget.Toolbar;
+import com.google.android.material.navigation.NavigationView;
+import androidx.core.app.ActivityCompat;
+import androidx.fragment.app.DialogFragment;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
+import androidx.fragment.app.FragmentTransaction;
+import androidx.core.content.ContextCompat;
+import androidx.core.view.GravityCompat;
+import androidx.drawerlayout.widget.DrawerLayout;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.Toolbar;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.Menu;
 import android.view.MenuInflater;
 import android.view.MenuItem;
@@ -58,7 +62,9 @@ import android.view.MenuItem;
 public class MainActivity extends AppCompatActivity implements
 			ServiceConnection,
 			BrowseIntentListener, ItemAccess,
-		NavigationView.OnNavigationItemSelectedListener {
+			NavigationView.OnNavigationItemSelectedListener,
+			MetroHomeFragment.Host,
+			net.sourceforge.servestream.fragment.MetroRowsFragment.Host {
 	
 	private static final String STATE_SELECTED_NAVIGATION_ITEM = "selected_navigation_item";
 	
@@ -78,12 +84,40 @@ public class MainActivity extends AppCompatActivity implements
 	protected void onCreate(Bundle savedInstanceState) {
 		//setTheme(UserPreferences.getTheme());
 		super.onCreate(savedInstanceState);
+		if (isMetro()) {
+			// Metro Dark / Metro Light: Windows Phone panorama
+			setContentView(R.layout.activity_main_metro);
+			((DrawerLayout) findViewById(R.id.drawer_layout)).setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
+			mPanorama = new MetroPanorama(this, savedInstanceState, savedInstanceState == null ? getUri() : null);
+			getOnBackPressedDispatcher().addCallback(this, mBackCallback);
+			refreshBackCallback();
+			if (savedInstanceState == null) {
+				net.sourceforge.servestream.utils.CrashReporter.showIfAny(this);
+			}
+			mToken = MusicUtils.bindToService(this, this);
+			requestPermission(this);
+			return;
+		}
 		setContentView(R.layout.activity_main);
+		dropOldMetroPanes();
+		dropPanoramaSections();
+		if (savedInstanceState == null) {
+			// pictures of stations deleted by older versions would be picked up by new stations
+			final android.content.Context app = getApplicationContext();
+			new Thread(new Runnable() {
+				public void run() {
+					net.sourceforge.servestream.utils.StationImages.removeOrphans(app);
+				}
+			}, "StationImageCleanup").start();
+		}
+		if (savedInstanceState == null) {
+			net.sourceforge.servestream.utils.CrashReporter.showIfAny(this);
+		}
 		Toolbar toolbar = (Toolbar) findViewById(R.id.toolbar);
 		setSupportActionBar(toolbar);
 
 		DrawerLayout drawer = (DrawerLayout) findViewById(R.id.drawer_layout);
-		android.support.v7.app.ActionBarDrawerToggle toggle = new android.support.v7.app.ActionBarDrawerToggle(
+		androidx.appcompat.app.ActionBarDrawerToggle toggle = new androidx.appcompat.app.ActionBarDrawerToggle(
 				this, drawer, toolbar, R.string.navigation_drawer_open, R.string.navigation_drawer_close);
 		drawer.setDrawerListener(toggle);
 		toggle.syncState();
@@ -98,6 +132,13 @@ public class MainActivity extends AppCompatActivity implements
 			navigationView.setCheckedItem(R.id.nav_urls);
 			//selectItem(0);
 		}
+
+		getOnBackPressedDispatcher().addCallback(this, mBackCallback);
+		drawer.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
+			@Override public void onDrawerOpened(View v) { refreshBackCallback(); }
+			@Override public void onDrawerClosed(View v) { refreshBackCallback(); }
+		});
+		refreshBackCallback();
 
 		mToken = MusicUtils.bindToService(this, this);
 
@@ -115,6 +156,9 @@ public class MainActivity extends AppCompatActivity implements
     		i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     		finish();
     		startActivity(i);
+    	} else if (mPanorama != null) {
+    		String uri = getUri();
+    		if (uri != null) mPanorama.openUri(uri);
     	} else {
     		openUri(getUri());
     	}
@@ -134,6 +178,120 @@ public class MainActivity extends AppCompatActivity implements
 		if (savedInstanceState.containsKey(STATE_SELECTED_NAVIGATION_ITEM)) {
 			mTag = savedInstanceState.getString(STATE_SELECTED_NAVIGATION_ITEM);
 		}
+		updateMetroChrome();
+	}
+
+	/**
+	 * 2.8.2 - 2.8.5 showed a tile column and a now playing pane on wide screens.
+	 * Screens saved by those versions may bring them back: drop them, their
+	 * containers are gone.
+	 */
+	private void dropOldMetroPanes() {
+		FragmentManager fm = getSupportFragmentManager();
+		FragmentTransaction ft = fm.beginTransaction();
+		boolean any = false;
+		for (String tag : new String[] {MetroHomeFragment.RAIL_TAG, MetroNowPaneFragment.TAG}) {
+			Fragment f = fm.findFragmentByTag(tag);
+			if (f != null) {
+				ft.remove(f);
+				any = true;
+			}
+		}
+		if (any) ft.commitNow();
+	}
+
+	private static boolean isMetro() {
+		return net.sourceforge.servestream.utils.AppearanceSettings.isMetro();
+	}
+
+	/** Metro: shows the tile home in place of the current section. */
+	public void showMetroHome() {
+		FragmentManager fm = getSupportFragmentManager();
+		Fragment current = fm.findFragmentByTag(mTag);
+		FragmentTransaction ft = fm.beginTransaction();
+		if (current != null && !MetroHomeFragment.TAG.equals(mTag)) {
+			ft.detach(current);
+		}
+		Fragment home = fm.findFragmentByTag(MetroHomeFragment.TAG);
+		if (home == null) {
+			ft.add(R.id.content_frame, new MetroHomeFragment(), MetroHomeFragment.TAG);
+		} else {
+			ft.attach(home);
+		}
+		ft.commit();
+		mTag = MetroHomeFragment.TAG;
+		updateMetroChrome();
+	}
+
+	/** Leaves the Metro home (if shown) so another section can take its place. */
+	private void leaveMetroHome() {
+		if (!MetroHomeFragment.TAG.equals(mTag)) return;
+		Fragment home = getSupportFragmentManager().findFragmentByTag(MetroHomeFragment.TAG);
+		if (home != null) {
+			getSupportFragmentManager().beginTransaction().detach(home).commit();
+		}
+		mTag = null;
+	}
+
+	/** The home has its own title row: no tool bar, no drawer while it is shown. */
+	private void updateMetroChrome() {
+		if (mPanorama != null) return;
+		boolean home = MetroHomeFragment.TAG.equals(mTag);
+		View bar = findViewById(R.id.app_bar);
+		if (bar != null) bar.setVisibility(home ? View.GONE : View.VISIBLE);
+		View frame = findViewById(R.id.content_frame);
+		if (frame != null) {
+			android.util.TypedValue tv = new android.util.TypedValue();
+			int top = 0;
+			if (!home && getTheme().resolveAttribute(androidx.appcompat.R.attr.actionBarSize, tv, true)) {
+				top = android.util.TypedValue.complexToDimensionPixelSize(tv.data, getResources().getDisplayMetrics());
+			}
+			frame.setPadding(frame.getPaddingLeft(), top, frame.getPaddingRight(), frame.getPaddingBottom());
+		}
+		DrawerLayout drawer = (DrawerLayout) findViewById(R.id.drawer_layout);
+		if (drawer != null) {
+			drawer.setDrawerLockMode(home ? DrawerLayout.LOCK_MODE_LOCKED_CLOSED : DrawerLayout.LOCK_MODE_UNLOCKED);
+		}
+		refreshBackCallback();
+		// Metro: the title bar names the section (Stations, Browse, Alarm)
+		if (isMetro() && getSupportActionBar() != null) {
+			if ("0".equals(mTag)) getSupportActionBar().setTitle(R.string.metro_tile_stations);
+			else if ("1".equals(mTag)) getSupportActionBar().setTitle(R.string.browse_label);
+			else if ("2".equals(mTag)) getSupportActionBar().setTitle(R.string.metro_tile_alarm);
+		}
+	}
+
+	/** Metro home tile pressed. */
+	public void openMetroTile(int which) {
+		NavigationView nav = (NavigationView) findViewById(R.id.nav_view);
+		switch (which) {
+			case MetroHomeFragment.STATIONS:
+				leaveMetroHome();
+				selectItem(0);
+				nav.setCheckedItem(R.id.nav_urls);
+				break;
+			case MetroHomeFragment.BROWSE:
+				startActivity(new Intent(this, AddUrlActivity.class));
+				break;
+			case MetroHomeFragment.ALARM:
+				leaveMetroHome();
+				selectItem(2);
+				nav.setCheckedItem(R.id.nav_alarm_clock);
+				break;
+			case MetroHomeFragment.NOW_PLAYING:
+				if (MetroHomeFragment.currentStation() != null) {
+					startActivity(new Intent(this, MediaPlayerActivity.class));
+				} else {
+					android.widget.Toast.makeText(this, R.string.metro_nothing_playing, android.widget.Toast.LENGTH_SHORT).show();
+				}
+				break;
+			case MetroHomeFragment.SETTINGS:
+				startActivity(new Intent(this, SettingsActivity.class));
+				break;
+			case MetroHomeFragment.ABOUT:
+				startActivity(new Intent(this, AboutActivity.class));
+				break;
+		}
 	}
 
 	@Override
@@ -141,6 +299,7 @@ public class MainActivity extends AppCompatActivity implements
 		super.onSaveInstanceState(outState);
 		// Serialize the current dropdown position.
 		outState.putString(STATE_SELECTED_NAVIGATION_ITEM, mTag);
+		if (mPanorama != null) mPanorama.save(outState);
 	}
 	
     /* Called whenever we call invalidateOptionsMenu() */
@@ -182,7 +341,13 @@ public class MainActivity extends AppCompatActivity implements
     }
 
     @Override
-    public void startActivity(Intent intent) {      
+    public void startActivity(Intent intent) {
+        // Metro panorama: the player is the "now playing" section here
+        if (mPanorama != null && intent.getComponent() != null
+                && MediaPlayerActivity.class.getName().equals(intent.getComponent().getClassName())) {
+            mPanorama.showNowPlaying();
+            return;
+        }
         // check if search intent
         if (Intent.ACTION_SEARCH.equals(intent.getAction())) {
         	Fragment fragment = getSupportFragmentManager().findFragmentByTag(mTag);
@@ -194,21 +359,11 @@ public class MainActivity extends AppCompatActivity implements
         super.startActivity(intent);
     }
     
-	@Override
-	public boolean onKeyDown(int keyCode, KeyEvent event) {
-		if (keyCode == KeyEvent.KEYCODE_BACK) {
-	    	Fragment fragment = getSupportFragmentManager().findFragmentByTag(mTag);
-			if (fragment != null && fragment instanceof BrowseFragment) {
-				((BrowseFragment) fragment).onBackKeyPressed();
-				return true;
-			}
-		}
-		
-		return super.onKeyDown(keyCode, event);
-	}
     
     @Override
 	public void onActivityResult(int requestCode, int resultCode, Intent intent) {
+	    // hand results on to fragments (e.g. the station image picker)
+	    super.onActivityResult(requestCode, resultCode, intent);
 	    if (requestCode == 0) {
 	        if (resultCode == RESULT_OK) {
 	            String contents = intent.getStringExtra("SCAN_RESULT");
@@ -221,6 +376,7 @@ public class MainActivity extends AppCompatActivity implements
 	}
 	
     private void selectItem(int position) {
+    	leaveMetroHome();
     	mCurrentSelectedPosition = position;
     	
     	FragmentManager fragmentManager = getSupportFragmentManager();
@@ -250,12 +406,13 @@ public class MainActivity extends AppCompatActivity implements
     	}
     	
     	mTag = tag;
+    	updateMetroChrome();
     }
 
     @Override
     public void setTitle(CharSequence title) {
         mTitle = title;
-        getSupportActionBar().setTitle(mTitle);
+        if (getSupportActionBar() != null) getSupportActionBar().setTitle(mTitle);
     }
 
     /**
@@ -266,60 +423,40 @@ public class MainActivity extends AppCompatActivity implements
 	@Override
 	public void onRequestPermissionsResult(int requestCode,
 										   String permissions[], int[] grantResults) {
-		switch (requestCode) {
-			case MY_PERMISSIONS_REQUEST_READ_EXTERNAL_STORAGE: {
-				SharedPreferences preferences = getSharedPreferences("Music", MODE_WORLD_READABLE | MODE_WORLD_WRITEABLE);
-				SharedPreferences.Editor editor = preferences.edit();
-
-				// If request is cancelled, the result arrays are empty.
-				if (grantResults.length > 0
-						&& grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-
-					// permission was granted, yay! Do the
-					// contacts-related task you need to do.
-					editor.putBoolean("read_external_storage", true);
-				} else {
-
-					// permission denied, boo! Disable the
-					// functionality that depends on this permission.
-					editor.putBoolean("read_external_storage", false);
-				}
-
-				editor.commit();
-				return;
+		super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+		if (requestCode != MY_PERMISSIONS_REQUEST_READ_EXTERNAL_STORAGE) {
+			return;
+		}
+		String storage = Build.VERSION.SDK_INT >= 33 ?
+				Manifest.permission.READ_MEDIA_AUDIO : Manifest.permission.READ_EXTERNAL_STORAGE;
+		for (int i = 0; i < permissions.length && i < grantResults.length; i++) {
+			if (storage.equals(permissions[i])) {
+				SharedPreferences preferences = getSharedPreferences("Music", MODE_PRIVATE);
+				preferences.edit().putBoolean("read_external_storage",
+						grantResults[i] == PackageManager.PERMISSION_GRANTED).apply();
 			}
-
-			// other 'case' lines to check for other
-			// permissions this app might request
 		}
 	}
 
 	private void requestPermission(Activity activity) {
-		// Here, thisActivity is the current activity
-		if (ContextCompat.checkSelfPermission(activity,
-				Manifest.permission.READ_EXTERNAL_STORAGE)
-				!= PackageManager.PERMISSION_GRANTED) {
+		java.util.ArrayList<String> wanted = new java.util.ArrayList<String>();
+		if (Build.VERSION.SDK_INT >= 33) {
+			wanted.add(Manifest.permission.POST_NOTIFICATIONS);
+			wanted.add(Manifest.permission.READ_MEDIA_AUDIO);
+		} else {
+			wanted.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+		}
 
-			// Should we show an explanation?
-			if (ActivityCompat.shouldShowRequestPermissionRationale(activity,
-					Manifest.permission.READ_EXTERNAL_STORAGE)) {
-
-				// Show an expanation to the user *asynchronously* -- don't block
-				// this thread waiting for the user's response! After the user
-				// sees the explanation, try again to request the permission.
-
-			} else {
-
-				// No explanation needed, we can request the permission.
-
-				ActivityCompat.requestPermissions(activity,
-						new String[]{Manifest.permission.READ_EXTERNAL_STORAGE},
-						MainActivity.MY_PERMISSIONS_REQUEST_READ_EXTERNAL_STORAGE);
-
-				// MY_PERMISSIONS_REQUEST_READ_CONTACTS is an
-				// app-defined int constant. The callback method gets the
-				// result of the request.
+		java.util.ArrayList<String> missing = new java.util.ArrayList<String>();
+		for (String p : wanted) {
+			if (ContextCompat.checkSelfPermission(activity, p) != PackageManager.PERMISSION_GRANTED) {
+				missing.add(p);
 			}
+		}
+
+		if (!missing.isEmpty()) {
+			ActivityCompat.requestPermissions(activity, missing.toArray(new String[0]),
+					MainActivity.MY_PERMISSIONS_REQUEST_READ_EXTERNAL_STORAGE);
 		}
 	}
 
@@ -368,6 +505,7 @@ public class MainActivity extends AppCompatActivity implements
 	}
 
 	private void openUri(String uri) {
+		leaveMetroHome();
 		mCurrentSelectedPosition = 0;
 		
 		Bundle args = new Bundle();
@@ -393,10 +531,16 @@ public class MainActivity extends AppCompatActivity implements
     	}
     	
     	mTag = tag;
+    	updateMetroChrome();
 	}
 	
 	@Override
 	public void browseToUri(Uri uri) {
+		if (mPanorama != null) {
+			mPanorama.browse(uri.toString());
+			return;
+		}
+		leaveMetroHome();
 		mCurrentSelectedPosition = 1;
 		
 		Bundle args = new Bundle();
@@ -422,6 +566,7 @@ public class MainActivity extends AppCompatActivity implements
     	}
     	
     	mTag = tag;
+    	updateMetroChrome();
 
 		NavigationView navigationView = (NavigationView) findViewById(R.id.nav_view);
 		navigationView.setCheckedItem(R.id.nav_browse);
@@ -451,14 +596,111 @@ public class MainActivity extends AppCompatActivity implements
 		return mCurrentSelectedPosition;
 	}
 
-	@Override
-	public void onBackPressed() {
-		DrawerLayout drawer = (DrawerLayout) findViewById(R.id.drawer_layout);
-		if (drawer.isDrawerOpen(GravityCompat.START)) {
-			drawer.closeDrawer(GravityCompat.START);
-		} else {
-			super.onBackPressed();
+	/**
+	 * Back (key, button or gesture). Registered with the back dispatcher so the
+	 * predictive back gesture works: this callback is only switched on while
+	 * back has something to do here (drawer open, a folder being browsed,
+	 * Metro section over the tile home); otherwise the system shows its
+	 * back-to-home preview and closes the screen.
+	 */
+	private final androidx.activity.OnBackPressedCallback mBackCallback =
+			new androidx.activity.OnBackPressedCallback(false) {
+		@Override
+		public void handleOnBackPressed() {
+			if (mPanorama != null) {
+				if (mPanorama.wantsBack()) {
+					mPanorama.back();
+				} else {
+					setEnabled(false);
+					getOnBackPressedDispatcher().onBackPressed();
+				}
+				refreshBackCallback();
+				return;
+			}
+			DrawerLayout drawer = (DrawerLayout) findViewById(R.id.drawer_layout);
+			Fragment fragment = getSupportFragmentManager().findFragmentByTag(mTag);
+			if (drawer != null && drawer.isDrawerOpen(GravityCompat.START)) {
+				drawer.closeDrawer(GravityCompat.START);
+			} else if (fragment instanceof BrowseFragment) {
+				((BrowseFragment) fragment).onBackKeyPressed();
+			} else if (isMetro() && !MetroHomeFragment.TAG.equals(mTag)) {
+				// Metro: back from a section goes to the tile home
+				showMetroHome();
+			} else {
+				setEnabled(false);
+				getOnBackPressedDispatcher().onBackPressed();
+			}
+			refreshBackCallback();
 		}
+	};
+
+	void refreshBackCallback() {
+		if (mPanorama != null) {
+			mBackCallback.setEnabled(mPanorama.wantsBack());
+			return;
+		}
+		DrawerLayout drawer = (DrawerLayout) findViewById(R.id.drawer_layout);
+		Fragment fragment = getSupportFragmentManager().findFragmentByTag(mTag);
+		boolean busy = (drawer != null && drawer.isDrawerOpen(GravityCompat.START))
+				|| fragment instanceof BrowseFragment
+				|| (isMetro() && mTag != null && !MetroHomeFragment.TAG.equals(mTag));
+		mBackCallback.setEnabled(busy);
+	}
+
+	// ---- Metro: swipe from the station list to the player (panorama style) ----
+
+	/** For tests: what the last swipe on the player did. */
+	public static volatile String sLastSwipe = "none";
+
+	/** Metro panorama (null with the other themes). */
+	private MetroPanorama mPanorama;
+
+	/** For tests: the panorama section shown (-1 = not the panorama). */
+	public int metroSection() {
+		return mPanorama == null ? -1 : MetroPanorama.sShown;
+	}
+
+	/** For tests and the explore rows. */
+	public void metroShow(int section) {
+		if (mPanorama != null) mPanorama.show(section, 0);
+	}
+
+	@Override
+	public void metroSearchStations() {
+		if (mPanorama != null) mPanorama.search(true);
+	}
+
+	@Override
+	public void metroShowFavorites() {
+		if (mPanorama != null) mPanorama.showFavorites();
+	}
+
+	/**
+	 * Panorama screens dropped when the theme is no longer Metro (the activity
+	 * is redrawn with the normal layout, which has none of their places).
+	 */
+	private void dropPanoramaSections() {
+		FragmentManager fm = getSupportFragmentManager();
+		FragmentTransaction ft = fm.beginTransaction();
+		boolean any = false;
+		for (String tag : new String[] {MetroPanorama.STATIONS_TAG, MetroPanorama.ALARMS_TAG, MetroPanorama.BROWSE_TAG,
+				MetroPanorama.SETTINGS_TAG,
+				net.sourceforge.servestream.fragment.MetroNowPlayingFragment.TAG,
+				net.sourceforge.servestream.fragment.MetroRowsFragment.EXPLORE_TAG,
+				net.sourceforge.servestream.fragment.MetroRowsFragment.SETTINGS_TAG}) {
+			Fragment f = fm.findFragmentByTag(tag);
+			if (f != null) {
+				ft.remove(f);
+				any = true;
+			}
+		}
+		if (any) ft.commitNow();
+	}
+
+	@Override
+	public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+		if (mPanorama != null) mPanorama.onTouch(ev);
+		return super.dispatchTouchEvent(ev);
 	}
 
 	@SuppressWarnings("StatementWithEmptyBody")

@@ -18,7 +18,10 @@
 package net.sourceforge.servestream.service;
 
 import android.annotation.SuppressLint;
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.os.Build;
+import android.os.Bundle;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.appwidget.AppWidgetManager;
@@ -47,8 +50,8 @@ import android.os.SystemClock;
 import android.os.PowerManager.WakeLock;
 import android.preference.PreferenceManager;
 import android.provider.MediaStore;
-import android.support.v4.media.app.NotificationCompat;
-import android.support.v4.app.TaskStackBuilder;
+import androidx.media.app.NotificationCompat;
+import androidx.core.app.TaskStackBuilder;
 import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
@@ -58,12 +61,15 @@ import android.widget.Toast;
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 import java.util.Vector;
 
 import net.sourceforge.servestream.R;
 import net.sourceforge.servestream.activity.MediaPlayerActivity;
 import net.sourceforge.servestream.bean.UriBean;
+import net.sourceforge.servestream.database.StreamDatabase;
 import net.sourceforge.servestream.bitmap.DatabaseImageResizer;
 import net.sourceforge.servestream.bitmap.ImageCache;
 import net.sourceforge.servestream.media.Metadata;
@@ -77,6 +83,7 @@ import net.sourceforge.servestream.receiver.MediaButtonIntentReceiver;
 import net.sourceforge.servestream.transport.AbsTransport;
 import net.sourceforge.servestream.transport.TransportFactory;
 import net.sourceforge.servestream.utils.DetermineActionTask;
+import net.sourceforge.servestream.utils.AutoLibrary;
 import net.sourceforge.servestream.utils.MusicUtils;
 import net.sourceforge.servestream.preference.PreferenceConstants;
 import net.sourceforge.servestream.utils.Utils;
@@ -85,7 +92,7 @@ import net.sourceforge.servestream.utils.Utils;
  * Provides "background" audio playback capabilities, allowing the
  * user to switch between activities without stopping playback.
  */
-public class MediaPlaybackService extends Service implements 
+public class MediaPlaybackService extends androidx.media.MediaBrowserServiceCompat implements 
 		OnSharedPreferenceChangeListener,
 		MetadataRetrieverListener,
 		DetermineActionTask.MusicRetrieverPreparedListener {
@@ -98,6 +105,7 @@ public class MediaPlaybackService extends Service implements
     public static final int NEXT = 2;
     public static final int LAST = 3;
     public static final int PLAYBACKSERVICE_STATUS = 2;
+    private static final String NOTIFICATION_CHANNEL_ID = "playback";
     
     public static final int SHUFFLE_NONE = 0;
     public static final int SHUFFLE_ON = 1;
@@ -262,6 +270,18 @@ public class MediaPlaybackService extends Service implements
                     setNextTrack();
                     break;
                 case TRACK_ENDED:
+                    if (shouldReconnect()) {
+                        mReconnectAttempts++;
+                        Log.i(LOGTAG, "Live stream ended, reconnecting (" + mReconnectAttempts + ")");
+                        mMediaplayerHandler.postDelayed(new Runnable() {
+                            public void run() {
+                                if (mIsSupposedToBePlaying) {
+                                    openCurrentAndNext();
+                                }
+                            }
+                        }, 2000L * mReconnectAttempts);
+                        break;
+                    }
                     if (mRepeatMode == REPEAT_CURRENT) {
                         seek(0);
                         play();
@@ -270,6 +290,7 @@ public class MediaPlaybackService extends Service implements
                     }
                     break;
                 case PREPARED:
+                    mReconnectAttempts = 0;
                     Intent i = new Intent("android.media.action.OPEN_AUDIO_EFFECT_CONTROL_SESSION");
                     i.putExtra("android.media.extra.AUDIO_SESSION", getAudioSessionId());
                     i.putExtra("android.media.extra.PACKAGE_NAME", getPackageName());
@@ -319,6 +340,9 @@ public class MediaPlaybackService extends Service implements
                     switch (msg.arg1) {
                         case AudioManager.AUDIOFOCUS_LOSS:
                             Log.v(LOGTAG, "AudioFocus: received AUDIOFOCUS_LOSS");
+                            if (!pauseOnFocusLoss()) {
+                                break;
+                            }
                             if(isPlaying()) {
                                 mPausedByTransientLossOfFocus = false;
                             }
@@ -330,10 +354,16 @@ public class MediaPlaybackService extends Service implements
                             break;
                         case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT:
                             Log.v(LOGTAG, "AudioFocus: received AUDIOFOCUS_LOSS_TRANSIENT");
+                            if (!pauseOnFocusLoss()) {
+                                break;
+                            }
                             if(isPlaying()) {
                                 mPausedByTransientLossOfFocus = true;
                             }
+                            // stay a foreground service so playback can resume from the background
+                            mKeepForegroundOnPause = true;
                             pause(true);
+                            mKeepForegroundOnPause = false;
                             break;
                         case AudioManager.AUDIOFOCUS_GAIN:
                             Log.v(LOGTAG, "AudioFocus: received AUDIOFOCUS_GAIN");
@@ -430,9 +460,9 @@ public class MediaPlaybackService extends Service implements
             String action = intent.getAction();
             String cmd = intent.getStringExtra("command");
             if (CMDNEXT.equals(cmd) || NEXT_ACTION.equals(action)) {
-                gotoNext(true);
+                userNext();
             } else if (CMDPREVIOUS.equals(cmd) || PREVIOUS_ACTION.equals(action)) {
-                prev();
+                userPrev();
             } else if (CMDTOGGLEPAUSE.equals(cmd) || TOGGLEPAUSE_ACTION.equals(action)) {
             	if (intent.getBooleanExtra("from_connectivity_receiver", false) && !mPausedByConnectivityReceiver) {
             		return;
@@ -447,7 +477,9 @@ public class MediaPlaybackService extends Service implements
             } else if (CMDPAUSE.equals(cmd) || PAUSE_ACTION.equals(action)) {
             	boolean wasPlaying = mIsSupposedToBePlaying;
             	
+                mKeepForegroundOnPause = intent.getBooleanExtra("from_connectivity_receiver", false);
                 pause(true);
+                mKeepForegroundOnPause = false;
                 mPausedByTransientLossOfFocus = false;
                 
                 if (wasPlaying != mIsSupposedToBePlaying) {
@@ -473,15 +505,16 @@ public class MediaPlaybackService extends Service implements
 
         @Override
         public boolean onMediaButtonEvent(Intent intent) {
+            if (mPlayer == null) return false;
             if (intent != null) {
                 String action = intent.getAction();
                 String cmd = intent.getStringExtra("command");
                 //MusicUtils.debugLog("onStartCommand " + action + " / " + cmd);
 
                 if (CMDNEXT.equals(cmd) || NEXT_ACTION.equals(action)) {
-                    gotoNext(true);
+                    userNext();
                 } else if (CMDPREVIOUS.equals(cmd) || PREVIOUS_ACTION.equals(action)) {
-                    prev();
+                    userPrev();
                 } else if (CMDTOGGLEPAUSE.equals(cmd) || TOGGLEPAUSE_ACTION.equals(action)) {
                     if (intent.getBooleanExtra("from_connectivity_receiver", false) && !mPausedByConnectivityReceiver) {
                         return super.onMediaButtonEvent(intent);
@@ -496,7 +529,10 @@ public class MediaPlaybackService extends Service implements
                 } else if (CMDPAUSE.equals(cmd) || PAUSE_ACTION.equals(action)) {
                     boolean wasPlaying = mIsSupposedToBePlaying;
 
+                    // a network drop pauses only briefly: keep the foreground service for the resume
+                    mKeepForegroundOnPause = intent.getBooleanExtra("from_connectivity_receiver", false);
                     pause(true);
+                    mKeepForegroundOnPause = false;
                     mPausedByTransientLossOfFocus = false;
 
                     if (wasPlaying != mIsSupposedToBePlaying) {
@@ -519,7 +555,212 @@ public class MediaPlaybackService extends Service implements
 
             return super.onMediaButtonEvent(intent);
         }
+
+        // System media controls (quick panel, lock screen, Bluetooth) use these.
+        @Override
+        public void onPlay() {
+            if (mPlayer == null) return;
+            play();
+        }
+
+        @Override
+        public void onPause() {
+            if (mPlayer == null) return;
+            pause(true);
+            mPausedByTransientLossOfFocus = false;
+        }
+
+        @Override
+        public void onSkipToNext() {
+            if (mPlayer == null) return;
+            userNext();
+        }
+
+        @Override
+        public void onSkipToPrevious() {
+            if (mPlayer == null) return;
+            userPrev();
+        }
+
+        @Override
+        public void onStop() {
+            if (mPlayer == null) return;
+            pause(true);
+            mPausedByTransientLossOfFocus = false;
+        }
+
+        // Android Auto: a station picked from the list
+        @Override
+        public void onPlayFromMediaId(String mediaId, Bundle extras) {
+            if (mPlayer == null) return;
+            playStation(AutoLibrary.findByMediaId(MediaPlaybackService.this, mediaId));
+        }
+
+        // Voice: "play <station> on ServeStream"
+        @Override
+        public void onPlayFromSearch(String query, Bundle extras) {
+            if (mPlayer == null) return;
+            playStation(AutoLibrary.search(MediaPlaybackService.this, query));
+        }
     };
+
+    private static final long BLUETOOTH_AUTOSTART_DELAY = 8000;
+    private static final String ANDROID_AUTO_PACKAGE = "com.google.android.projection.gearhead";
+    private long mCarBrowserSeenAt;
+
+    /** True while the phone is projecting to a car (car mode) or Android Auto just connected to us. */
+    private boolean isInCar() {
+        android.app.UiModeManager ui = (android.app.UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
+        if (ui != null && ui.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_CAR) {
+            return true;
+        }
+        return mCarBrowserSeenAt != 0 && SystemClock.elapsedRealtime() - mCarBrowserSeenAt < 60000;
+    }
+
+    private static boolean isBrowserIntent(Intent intent) {
+        return intent != null && SERVICE_INTERFACE.equals(intent.getAction());
+    }
+
+    @Override
+    public BrowserRoot onGetRoot(String clientPackageName, int clientUid, Bundle rootHints) {
+        if (ANDROID_AUTO_PACKAGE.equals(clientPackageName)) {
+            mCarBrowserSeenAt = SystemClock.elapsedRealtime();
+        }
+        return new BrowserRoot(AutoLibrary.ROOT_ID, AutoLibrary.rootExtras());
+    }
+
+    @Override
+    public void onLoadChildren(final String parentId,
+            final Result<List<android.support.v4.media.MediaBrowserCompat.MediaItem>> result) {
+        if (!AutoLibrary.ROOT_ID.equals(parentId)) {
+            result.sendResult(new ArrayList<android.support.v4.media.MediaBrowserCompat.MediaItem>());
+            return;
+        }
+        result.detach();
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                List<android.support.v4.media.MediaBrowserCompat.MediaItem> items;
+                try {
+                    items = AutoLibrary.stations(app);
+                } catch (Exception e) {
+                    Log.w(LOGTAG, "could not load stations for media browser", e);
+                    items = new ArrayList<android.support.v4.media.MediaBrowserCompat.MediaItem>();
+                }
+                result.sendResult(items);
+            }
+        }, "AutoLibrary").start();
+    }
+
+    private DetermineActionTask mStationTask;
+
+    /** Next button: next track, or the next saved station while a single station plays. */
+    public void userNext() {
+        if (!switchStation(1)) {
+            gotoNext(true);
+        }
+    }
+
+    /** Previous button: previous track, or the previous saved station while a single station plays. */
+    public void userPrev() {
+        if (!switchStation(-1)) {
+            prev();
+        }
+    }
+
+    /**
+     * With one saved station in the queue (normal radio listening), skipping moves
+     * through the saved station list in its on-screen order, wrapping around.
+     * Returns false when the queue holds a real playlist or nothing saved is playing.
+     */
+    private boolean switchStation(int direction) {
+        if (mPlayListLen > 1) {
+            return false;
+        }
+        UriBean current = net.sourceforge.servestream.utils.StationImages.findStation(this, getMediaUri());
+        if (current == null) {
+            return false;
+        }
+        List<UriBean> stations;
+        StreamDatabase db = new StreamDatabase(this);
+        try {
+            stations = db.getUris();
+        } finally {
+            db.close();
+        }
+        if (stations.size() < 2) {
+            return false;
+        }
+        int index = -1;
+        for (int i = 0; i < stations.size(); i++) {
+            if (stations.get(i).getId() == current.getId()) {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0) {
+            return false;
+        }
+        int size = stations.size();
+        playStation(stations.get(((index + direction) % size + size) % size));
+        return true;
+    }
+
+    /** Opens a saved station the same way tapping it in the app's list does. */
+    private void playStation(final UriBean station) {
+        if (station == null) {
+            setErrorStatus(getString(R.string.url_not_opened_message));
+            return;
+        }
+        if (mStationTask != null) {
+            mStationTask.cancel(true);
+        }
+        // keep running after the car / assistant disconnects
+        net.sourceforge.servestream.utils.ServiceStarter.startServiceSafely(this,
+                new Intent(this, MediaPlaybackService.class));
+
+        PlaybackStateCompat.Builder connecting = new PlaybackStateCompat.Builder()
+                .setState(PlaybackStateCompat.STATE_CONNECTING, 0, 1.0f)
+                .setActions(sessionActions());
+        mediaSession.setPlaybackState(connecting.build());
+
+        mStationTask = new DetermineActionTask(this, station,
+                new DetermineActionTask.MusicRetrieverPreparedListener() {
+                    public void onMusicRetrieverPrepared(String action, UriBean uri, long[] list) {
+                        mStationTask = null;
+                        if (DetermineActionTask.URL_ACTION_PLAY.equals(action) && list != null && list.length > 0) {
+                            if (mPreferences.getBoolean(PreferenceConstants.AUTOSAVE, true)) {
+                                StreamDatabase db = new StreamDatabase(MediaPlaybackService.this);
+                                db.touchUri(uri);
+                                db.close();
+                            }
+                            open(list, 0);
+                        } else {
+                            setErrorStatus(getString(R.string.url_not_opened_message));
+                        }
+                    }
+                });
+        mStationTask.execute();
+    }
+
+    private void setErrorStatus(String message) {
+        mediaSession.setPlaybackState(new PlaybackStateCompat.Builder()
+                .setState(PlaybackStateCompat.STATE_ERROR, 0, 0f)
+                .setErrorMessage(PlaybackStateCompat.ERROR_CODE_APP_ERROR, message)
+                .setActions(sessionActions())
+                .build());
+    }
+
+    private static long sessionActions() {
+        return PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
+                | PlaybackStateCompat.ACTION_PLAY
+                | PlaybackStateCompat.ACTION_PAUSE
+                | PlaybackStateCompat.ACTION_PLAY_PAUSE
+                | PlaybackStateCompat.ACTION_SKIP_TO_NEXT
+                | PlaybackStateCompat.ACTION_STOP
+                | PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID
+                | PlaybackStateCompat.ACTION_PLAY_FROM_SEARCH;
+    }
 
     private OnAudioFocusChangeListener mAudioFocusListener = new OnAudioFocusChangeListener() {
         public void onAudioFocusChange(int focusChange) {
@@ -528,6 +769,64 @@ public class MediaPlaybackService extends Service implements
     };
 
     public MediaPlaybackService() {
+    }
+
+    private boolean mKeepForegroundOnPause = false;
+    private int mReconnectAttempts = 0;
+    private static final int MAX_RECONNECT_ATTEMPTS = 10;
+
+    /** A live network stream (no duration) that stopped by itself while it should play. */
+    private boolean shouldReconnect() {
+        if (!mIsSupposedToBePlaying || mReconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+            return false;
+        }
+        String path = mFileToPlay != null ? mFileToPlay : getMediaUri();
+        if (path == null || !(path.startsWith("http") || path.startsWith("mms") || path.startsWith("rtsp"))) {
+            return false;
+        }
+        try {
+            return mPlayer == null || mPlayer.duration() <= 0;
+        } catch (RuntimeException e) {
+            return true;
+        }
+    }
+
+    private boolean pauseOnFocusLoss() {
+        return mPreferences == null
+                || mPreferences.getBoolean(PreferenceConstants.PAUSE_ON_FOCUS_LOSS, true);
+    }
+
+    private Intent scoped(Intent intent) {
+        String action = intent.getAction();
+        if (action != null && !action.startsWith("android.")
+                && intent.getPackage() == null && intent.getComponent() == null) {
+            intent.setPackage(getPackageName());
+        }
+        return intent;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void sendStickyBroadcast(Intent intent) {
+        super.sendStickyBroadcast(scoped(intent));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void removeStickyBroadcast(Intent intent) {
+        super.removeStickyBroadcast(scoped(intent));
+    }
+
+    @Override
+    public void sendBroadcast(Intent intent) {
+        // Android 14+: keep app-internal broadcasts package-scoped so the
+        // not-exported receivers of our activities receive them.
+        String action = intent.getAction();
+        if (action != null && !action.startsWith("android.")
+                && intent.getPackage() == null && intent.getComponent() == null) {
+            intent.setPackage(getPackageName());
+        }
+        super.sendBroadcast(intent);
     }
 
     @Override
@@ -560,7 +859,7 @@ public class MediaPlaybackService extends Service implements
         ComponentName eventReceiver = new ComponentName(getPackageName(), MediaButtonIntentReceiver.class.getName());
         Intent mediaButtonIntent = new Intent(Intent.ACTION_MEDIA_BUTTON);
         mediaButtonIntent.setComponent(eventReceiver);
-        PendingIntent buttonReceiverIntent = PendingIntent.getBroadcast(this, 0, mediaButtonIntent, PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent buttonReceiverIntent = net.sourceforge.servestream.utils.Compat.broadcast(this, 0, mediaButtonIntent, PendingIntent.FLAG_UPDATE_CURRENT);
 
         mediaSession = new MediaSessionCompat(this, LOGTAG, eventReceiver, buttonReceiverIntent);
 
@@ -576,6 +875,9 @@ public class MediaPlaybackService extends Service implements
             Log.e(LOGTAG, "NullPointerException while setting up MediaSession");
             ex.printStackTrace();
         }
+
+        // Android Auto and other media browsers attach to this session
+        setSessionToken(mediaSession.getSessionToken());
 
         mPreferences = PreferenceManager.getDefaultSharedPreferences(this);
         mPreferences.registerOnSharedPreferenceChangeListener(this);
@@ -609,7 +911,7 @@ public class MediaPlaybackService extends Service implements
         commandFilter.addAction(PAUSE_ACTION);
         commandFilter.addAction(NEXT_ACTION);
         commandFilter.addAction(PREVIOUS_ACTION);
-        registerReceiver(mIntentReceiver, commandFilter);
+        net.sourceforge.servestream.utils.Compat.register(this, mIntentReceiver, commandFilter);
         
         // If the service was idle, but got killed before it stopped itself, the
         // system will relaunch it. Make sure it gets stopped again in that case.
@@ -623,7 +925,16 @@ public class MediaPlaybackService extends Service implements
         builder.putString(MediaMetadataCompat.METADATA_KEY_ALBUM, getAlbumName());
         builder.putString(MediaMetadataCompat.METADATA_KEY_TITLE, getTrackName());
         builder.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, getDuration());
-        if (mPreferences.getBoolean(PreferenceConstants.RETRIEVE_ALBUM_ART, false)) {
+        UriBean saved = net.sourceforge.servestream.utils.StationImages.findStation(this, getMediaUri());
+        if (saved != null) {
+            builder.putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, AutoLibrary.mediaIdFor(saved.getId()));
+            builder.putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON_URI,
+                    AutoLibrary.iconFor(this, saved.getId()).toString());
+        }
+        Bitmap station = net.sourceforge.servestream.utils.StationImages.forStream(this, getMediaUri());
+        if (station != null) {
+            builder.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, station);
+        } else if (mPreferences.getBoolean(PreferenceConstants.RETRIEVE_ALBUM_ART, false)) {
             builder.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, getAlbumArt(false));
         }
 
@@ -641,11 +952,7 @@ public class MediaPlaybackService extends Service implements
             state = PlaybackStateCompat.STATE_PAUSED;
         }
         sessionState.setState(state, 1, 1.0f);
-        sessionState.setActions(PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
-                | PlaybackStateCompat.ACTION_PLAY
-                | PlaybackStateCompat.ACTION_PAUSE
-                | PlaybackStateCompat.ACTION_SKIP_TO_NEXT
-                | PlaybackStateCompat.ACTION_STOP);
+        sessionState.setActions(sessionActions());
         mediaSession.setPlaybackState(sessionState.build());
     }
 
@@ -671,6 +978,17 @@ public class MediaPlaybackService extends Service implements
         i.putExtra("android.media.extra.AUDIO_SESSION", getAudioSessionId());
         i.putExtra("android.media.extra.PACKAGE_NAME", getPackageName());
         sendBroadcast(i);
+
+        // Close the media session first: otherwise Bluetooth / headset / lock screen
+        // buttons still reach this destroyed service and find no player.
+        try {
+            mediaSession.setCallback(null);
+            mediaSession.setActive(false);
+            mediaSession.release();
+        } catch (RuntimeException e) {
+            Log.w(LOGTAG, "media session release failed", e);
+        }
+
         mPlayer.release();
         mPlayer = null;
 
@@ -923,6 +1241,10 @@ public class MediaPlaybackService extends Service implements
 
     @Override
     public IBinder onBind(Intent intent) {
+        if (isBrowserIntent(intent)) {
+            // Android Auto / media browsers: library + session, not the app's own interface
+            return super.onBind(intent);
+        }
         mDelayedStopHandler.removeCallbacksAndMessages(null);
         mServiceInUse = true;
         return mBinder;
@@ -943,10 +1265,20 @@ public class MediaPlaybackService extends Service implements
             String action = intent.getAction();
             String cmd = intent.getStringExtra("command");
 
-            if (CMDNEXT.equals(cmd) || NEXT_ACTION.equals(action)) {
-                gotoNext(true);
+            if ("refreshnotification".equals(cmd)) {
+                // a station image was changed: refresh the lock screen / notification art
+                if (mCursor != null) {
+                    updateMediaSessionMetadata();
+                    if (isPlaying()) {
+                        updateNotification(true);
+                    }
+                }
+            } else if (CMDNEXT.equals(cmd) || NEXT_ACTION.equals(action)) {
+                userNext();
             } else if (CMDPREVIOUS.equals(cmd) || PREVIOUS_ACTION.equals(action)) {
-                if (position() < 2000) {
+                if (switchStation(-1)) {
+                    // a single radio station: previous saved station
+                } else if (position() < 2000) {
                     prev();
                 } else {
                     seek(0);
@@ -974,15 +1306,23 @@ public class MediaPlaybackService extends Service implements
                 mPausedByTransientLossOfFocus = false;
                 seek(0);
             } else if (BLUETOOTH_DEVICE_PAIRED.equals(action)) {
-        		Uri uri = TransportFactory.getUri(intent.getStringExtra("uri"));
+        		final Uri uri = TransportFactory.getUri(intent.getStringExtra("uri"));
 
         		if (uri != null) {
-        			UriBean uriBean = TransportFactory.getTransport(uri.getScheme()).createUri(uri);
-        			
-        			AbsTransport transport = TransportFactory.getTransport(uriBean.getProtocol());
-        			transport.setUri(uriBean);
-        	   
-        			new DetermineActionTask(this, uriBean, this).execute();
+        			// Android Auto starts a few seconds after the car's Bluetooth connects.
+        			// Car apps must not start playing on their own, so wait and skip in the car.
+        			mMediaplayerHandler.postDelayed(new Runnable() {
+        				public void run() {
+        					if (isInCar()) {
+        						Log.i(LOGTAG, "Bluetooth autostart skipped: Android Auto / car mode");
+        						return;
+        					}
+        					UriBean uriBean = TransportFactory.getTransport(uri.getScheme()).createUri(uri);
+        					AbsTransport transport = TransportFactory.getTransport(uriBean.getProtocol());
+        					transport.setUri(uriBean);
+        					new DetermineActionTask(MediaPlaybackService.this, uriBean, MediaPlaybackService.this).execute();
+        				}
+        			}, BLUETOOTH_AUTOSTART_DELAY);
         		}
             }
         }
@@ -997,6 +1337,9 @@ public class MediaPlaybackService extends Service implements
     
     @Override
     public boolean onUnbind(Intent intent) {
+        if (isBrowserIntent(intent)) {
+            return false;
+        }
         mServiceInUse = false;
 
         // Take a snapshot of the current playlist
@@ -1079,7 +1422,7 @@ public class MediaPlaybackService extends Service implements
             iFilter.addAction(Intent.ACTION_MEDIA_EJECT);
             iFilter.addAction(Intent.ACTION_MEDIA_MOUNTED);
             iFilter.addDataScheme("file");
-            registerReceiver(mUnmountReceiver, iFilter);
+            net.sourceforge.servestream.utils.Compat.register(this, mUnmountReceiver, iFilter);
         }
     }
 
@@ -1111,6 +1454,7 @@ public class MediaPlaybackService extends Service implements
         i.putExtra("track", getTrackName());
         i.putExtra("playing", isPlaying());
         sendStickyBroadcast(i);
+        sendBroadcast(new Intent(i));
         
         bluetoothNotifyChange(what);
 
@@ -1129,6 +1473,10 @@ public class MediaPlaybackService extends Service implements
         } else if (what.equals(META_CHANGED)) {
             // Update the remote controls
             updateMediaSessionMetadata();
+        } else if (what.equals(PLAYBACK_STARTED)) {
+            // switching stations while playing never changes the play state,
+            // so leave the "connecting" state shown during the switch here
+            setPlayerStatus();
         }
 
         if (what.equals(QUEUE_CHANGED)) {
@@ -1494,7 +1842,12 @@ public class MediaPlaybackService extends Service implements
             Log.i(LOGTAG, "Opening: " + mFileToPlay);
             
             sendStickyBroadcast(new Intent(START_DIALOG));
-            
+
+            // Become a foreground service now, while the user is still in the app.
+            // Starting it later (when preparing finishes in the background) is not
+            // allowed on Android 12+ and would stop playback.
+            updateNotification(false);
+
             boolean isLocalFile = mPreferences.getBoolean(PreferenceConstants.PROGRESSIVE_DOWNLOAD, false);
             boolean useFFmpegPlayer = mPreferences.getBoolean(PreferenceConstants.USE_FFMPEG_PLAYER, false);   	
             if (isLocalFile) {
@@ -1509,6 +1862,10 @@ public class MediaPlaybackService extends Service implements
      * Starts playback of a previously opened file.
      */
     public void play() {
+        if (mPlayer == null) {
+            // service already shut down (late button press): nothing to play
+            return;
+        }
         mAudioManager.requestAudioFocus(mAudioFocusListener, AudioManager.STREAM_MUSIC,
                 AudioManager.AUDIOFOCUS_GAIN);
         MediaButtonHelper.registerMediaButtonEventReceiverCompat(
@@ -1539,7 +1896,20 @@ public class MediaPlaybackService extends Service implements
         }
     }
 
+    private void ensureNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null && nm.getNotificationChannel(NOTIFICATION_CHANNEL_ID) == null) {
+                NotificationChannel channel = new NotificationChannel(NOTIFICATION_CHANNEL_ID,
+                        getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW);
+                channel.setShowBadge(false);
+                nm.createNotificationChannel(channel);
+            }
+        }
+    }
+
     private void updateNotification(boolean updateNotification) {
+        ensureNotificationChannel();
         String contentText;
 
         String trackName = getTrackName();
@@ -1562,14 +1932,14 @@ public class MediaPlaybackService extends Service implements
         TaskStackBuilder stackBuilder = TaskStackBuilder.create(this);
         stackBuilder.addNextIntentWithParentStack(new Intent(this, MediaPlayerActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
-        PendingIntent contentIntent = stackBuilder.getPendingIntent((int) System.currentTimeMillis(), 0);
+        PendingIntent contentIntent = stackBuilder.getPendingIntent((int) System.currentTimeMillis(), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 
         NotificationCompat.MediaStyle style = new NotificationCompat.MediaStyle();
         style.setMediaSession(mediaSession.getSessionToken());
         style.setShowCancelButton(true);
         style.setCancelButtonIntent(createPendingIntent(3, CMDSTOP));
 
-        android.support.v4.app.NotificationCompat.Builder builder = new android.support.v4.app.NotificationCompat.Builder(this)
+        androidx.core.app.NotificationCompat.Builder builder = new androidx.core.app.NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
                 .setContentTitle(trackName)
                 .setContentText(contentText)
                 .setContentIntent(contentIntent)
@@ -1578,8 +1948,13 @@ public class MediaPlaybackService extends Service implements
                 .setLargeIcon(BitmapFactory.decodeResource(getResources(), R.drawable.albumart_mp_unknown_expanded));
                 //.setColor(Color.BLACK);
 
+        Bitmap stationImage = net.sourceforge.servestream.utils.StationImages.forStream(this, getMediaUri());
+        if (stationImage != null) {
+            builder.setLargeIcon(stationImage);
+        }
+
         int trackId = getTrackId();
-        if (mPreferences.getBoolean(PreferenceConstants.RETRIEVE_ALBUM_ART, false) && trackId != -1) {
+        if (stationImage == null && mPreferences.getBoolean(PreferenceConstants.RETRIEVE_ALBUM_ART, false) && trackId != -1) {
             Bitmap bitmap = getAlbumArt(true);
             if (bitmap != null) {
                 builder.setLargeIcon(bitmap);
@@ -1605,21 +1980,27 @@ public class MediaPlaybackService extends Service implements
         builder.setStyle(style);
 
         if (!updateNotification) {
-            startForeground(PLAYBACKSERVICE_STATUS, builder.build());
+            try {
+                startForeground(PLAYBACKSERVICE_STATUS, builder.build());
+            } catch (RuntimeException e) {
+                Log.w(LOGTAG, "startForeground not allowed now", e);
+                ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE))
+                        .notify(PLAYBACKSERVICE_STATUS, builder.build());
+            }
         } else {
             NotificationManager notificationManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             notificationManager.notify(PLAYBACKSERVICE_STATUS, builder.build());
         }
     }
 
-    private android.support.v4.app.NotificationCompat.Action createPendingIntent(int icon, String title, int requestCode, String command) {
+    private androidx.core.app.NotificationCompat.Action createPendingIntent(int icon, String title, int requestCode, String command) {
         Intent intent = new Intent(this, MediaPlaybackService.class);
         intent.setAction(MediaPlaybackService.SERVICECMD);
         intent.putExtra(MediaPlaybackService.CMDNOTIF, requestCode);
         intent.putExtra(MediaPlaybackService.CMDNAME, command);
-        PendingIntent pendingIntent = PendingIntent.getService(this, requestCode, intent, 0);
+        PendingIntent pendingIntent = net.sourceforge.servestream.utils.Compat.service(this, requestCode, intent, 0);
 
-        return new android.support.v4.app.NotificationCompat.Action.Builder(icon, title, pendingIntent).build();
+        return new androidx.core.app.NotificationCompat.Action.Builder(icon, title, pendingIntent).build();
     }
 
     private PendingIntent createPendingIntent(int requestCode, String command) {
@@ -1627,7 +2008,7 @@ public class MediaPlaybackService extends Service implements
         intent.setAction(MediaPlaybackService.SERVICECMD);
         intent.putExtra(MediaPlaybackService.CMDNOTIF, requestCode);
         intent.putExtra(MediaPlaybackService.CMDNAME, command);
-		return PendingIntent.getService(this, requestCode, intent, 0);
+		return net.sourceforge.servestream.utils.Compat.service(this, requestCode, intent, 0);
     }
     
     private void stop(boolean remove_status_icon) {
@@ -1664,12 +2045,14 @@ public class MediaPlaybackService extends Service implements
             mMediaplayerHandler.removeMessages(FADEUP);
             if (isPlaying()) {
                 mPlayer.pause();
-                if (remove_status_icon) {
+                mIsSupposedToBePlaying = false;
+                if (mKeepForegroundOnPause) {
+                    updateNotification(true);
+                } else if (remove_status_icon) {
                     gotoIdleState();
                 } else {
                     stopForeground(false);
                 }
-                mIsSupposedToBePlaying = false;
                 notifyChange(PLAYSTATE_CHANGED);
             }
             mPausedByConnectivityReceiver = false;
@@ -2058,12 +2441,80 @@ public class MediaPlaybackService extends Service implements
     }
 
     public String getTrackName() {
+        String title;
+        String uri;
         synchronized (this) {
             if (mCursor == null) {
                 return null;
             }
-            return mCursor.getString(mCursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE));
+            title = mCursor.getString(mCursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE));
+            uri = mCursor.getString(mCursor.getColumnIndexOrThrow(Media.MediaColumns.URI));
         }
+        // Streams have no title of their own: show the name the user saved.
+        if (title == null || title.length() == 0 || title.equals(Media.UNKNOWN_STRING) || title.equals(uri)) {
+            String name = getStationName(uri);
+            if (name != null) {
+                return name;
+            }
+        }
+        return title;
+    }
+
+    private String mStationUri;
+    private String mStationName;
+
+    private synchronized String getStationName(String uri) {
+        if (uri == null) {
+            return null;
+        }
+        if (uri.equals(mStationUri)) {
+            return mStationName;
+        }
+        String name = null;
+        net.sourceforge.servestream.database.StreamDatabase db = null;
+        try {
+            db = new net.sourceforge.servestream.database.StreamDatabase(this);
+            android.net.Uri target = android.net.Uri.parse(uri);
+            for (net.sourceforge.servestream.bean.UriBean bean : db.getUris()) {
+                String nick = bean.getNickname();
+                if (nick != null && nick.trim().length() > 0 && sameStream(bean.getUri(), target)) {
+                    name = nick.trim();
+                    break;
+                }
+            }
+        } catch (Exception e) {
+            Log.w(LOGTAG, "station name lookup failed", e);
+        } finally {
+            if (db != null) {
+                db.close();
+            }
+        }
+        mStationUri = uri;
+        mStationName = name;
+        return name;
+    }
+
+    private static int effectivePort(android.net.Uri u) {
+        int port = u.getPort();
+        if (port != -1) return port;
+        String s = u.getScheme();
+        if ("https".equalsIgnoreCase(s)) return 443;
+        if ("http".equalsIgnoreCase(s)) return 80;
+        return -1;
+    }
+
+    private static String normPath(String p) {
+        if (p == null || p.length() == 0) return "/";
+        return p;
+    }
+
+    private static boolean sameStream(android.net.Uri a, android.net.Uri b) {
+        if (a == null || b == null) return false;
+        return a.getScheme() != null && a.getScheme().equalsIgnoreCase(b.getScheme())
+                && a.getHost() != null && a.getHost().equalsIgnoreCase(b.getHost())
+                && effectivePort(a) == effectivePort(b)
+                && normPath(a.getPath()).equals(normPath(b.getPath()))
+                && String.valueOf(a.getQuery()).equals(String.valueOf(b.getQuery()));
     }
 
     public int getDuration() {
@@ -2157,6 +2608,16 @@ public class MediaPlaybackService extends Service implements
             mService = new WeakReference<MediaPlaybackService>(service);
         }
 
+        // The service is exported for Android Auto; its own control interface stays app-only.
+        @Override
+        public boolean onTransact(int code, android.os.Parcel data, android.os.Parcel reply, int flags)
+                throws android.os.RemoteException {
+            if (android.os.Binder.getCallingUid() != android.os.Process.myUid()) {
+                throw new SecurityException("not allowed");
+            }
+            return super.onTransact(code, data, reply, flags);
+        }
+
         public void openFile(String path)
         {
             mService.get().open(path);
@@ -2183,10 +2644,10 @@ public class MediaPlaybackService extends Service implements
             mService.get().play();
         }
         public void prev() {
-            mService.get().prev();
+            mService.get().userPrev();
         }
         public void next() {
-            mService.get().gotoNext(true);
+            mService.get().userNext();
         }
         public String getTrackName() {
             return mService.get().getTrackName();
@@ -2268,7 +2729,7 @@ public class MediaPlaybackService extends Service implements
     }
 
     @Override
-    protected void dump(FileDescriptor fd, PrintWriter writer, String[] args) {
+    public void dump(FileDescriptor fd, PrintWriter writer, String[] args) {
         writer.println("" + mPlayListLen + " items in queue, currently at index " + mPlayPos);
         writer.println("Currently loaded:");
         writer.println(getArtistName());

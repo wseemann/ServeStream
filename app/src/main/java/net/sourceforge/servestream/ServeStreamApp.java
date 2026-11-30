@@ -26,6 +26,24 @@ public class ServeStreamApp extends Application {
 	@Override
 	public void onCreate() {
 		super.onCreate();
+		net.sourceforge.servestream.utils.CrashReporter.install(this);
+		net.sourceforge.servestream.utils.EdgeToEdge.install(this);
+		// wallpaper colours, except in the classic look which has fixed colours
+		com.google.android.material.color.DynamicColors.applyToActivitiesIfAvailable(this,
+				new com.google.android.material.color.DynamicColorsOptions.Builder()
+						.setPrecondition(new com.google.android.material.color.DynamicColors.Precondition() {
+							@Override
+							public boolean shouldApplyDynamicColors(android.app.Activity activity, int theme) {
+								return !net.sourceforge.servestream.utils.AppearanceSettings.isRetro();
+							}
+						}).build());
+		net.sourceforge.servestream.utils.AppearanceSettings.install(this);
 		UserPreferences.createInstance(this);
+		final String theme = android.preference.PreferenceManager.getDefaultSharedPreferences(this).getString(
+				net.sourceforge.servestream.utils.AppearanceSettings.KEY_THEME, "system");
+		net.sourceforge.servestream.utils.AppearanceSettings.applyTheme(theme);
+		// keep the home screen icon in step with the theme (e.g. after an update);
+		// applied once no screen of the app is showing
+		net.sourceforge.servestream.utils.AppearanceSettings.requestIcon(this, theme);
 	}
 }

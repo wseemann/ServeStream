@@ -222,7 +222,12 @@ public class MusicUtils {
 			try { 
 				transport.connect();
 			
-				if (transport.getContentType() != null && !transport.getContentType().contains("text/html")) {
+				if (transport.getContentType() != null && transport.getContentType().contains("text/html")) {
+					// only an API reply naming the stream is playable here
+					if (StreamPointer.peek(transport.getContentType(), transport.getConnection()).target != null) {
+						list = MusicUtils.storeFile(mContext, mUri.getScrubbedUri().toString());
+					}
+				} else if (transport.getContentType() != null) {
 					list = MusicUtils.getFilesInPlaylist(mContext, mUri.getScrubbedUri().toString(), transport.getContentType(), transport.getConnection());
 				}
 			} catch (Exception e) {
@@ -329,7 +334,9 @@ public class MusicUtils {
             sService.open(list, force_shuffle ? -1 : position);
         } catch (RemoteException ex) {
         } finally {
+            // explicit: Android 14+ no longer resolves implicit intents to non-exported activities
             Intent intent = new Intent("net.sourceforge.servestream.PLAYBACK_VIEWER")
+            	.setClass(context, net.sourceforge.servestream.activity.MediaPlayerActivity.class)
             	.setFlags(flags);
             context.startActivity(intent);
         }
@@ -342,6 +349,15 @@ public class MusicUtils {
     	if (uri == null) {
     		return sEmptyList;
     	}
+    	
+    	// An API address that answers with the real stream address: keep the API
+    	// address (its token expires), the player looks the stream up on each open.
+    	StreamPointer.Peek peek = StreamPointer.peek(contentType, is);
+    	if (peek.target != null) {
+    		Utils.closeInputStream(peek.rest);
+    		return storeFile(context, uri);
+    	}
+    	is = peek.rest;
     	
         AutoDetectParser parser = new AutoDetectParser(); // Should auto-detect!
         Playlist playlist = new Playlist();

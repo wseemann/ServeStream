@@ -54,15 +54,15 @@ import android.os.Parcelable;
 import android.os.RemoteException;
 import android.os.SystemClock;
 import android.preference.PreferenceManager;
-import android.support.v4.app.DialogFragment;
-import android.support.v4.app.Fragment;
-import android.support.v4.app.FragmentManager;
-import android.support.v4.app.FragmentStatePagerAdapter;
-import android.support.v4.app.FragmentTransaction;
-import android.support.v4.view.MenuItemCompat;
-import android.support.v4.view.ViewPager;
-import android.support.v4.view.ViewPager.OnPageChangeListener;
-import android.support.v7.app.ActionBar;
+import androidx.fragment.app.DialogFragment;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
+import androidx.fragment.app.FragmentStatePagerAdapter;
+import androidx.fragment.app.FragmentTransaction;
+import androidx.core.view.MenuItemCompat;
+import androidx.viewpager.widget.ViewPager;
+import androidx.viewpager.widget.ViewPager.OnPageChangeListener;
+import androidx.appcompat.app.ActionBar;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
@@ -80,6 +80,7 @@ import android.widget.SeekBar.OnSeekBarChangeListener;
 
 public class MediaPlayerActivity extends ActionBarActivity implements MusicUtils.Defs,
     		OnSharedPreferenceChangeListener,
+    		net.sourceforge.servestream.fragment.UrlListFragment.BrowseIntentListener,
     		LoadingDialogListener,
     		SleepTimerDialogListener {
 	
@@ -118,16 +119,69 @@ public class MediaPlayerActivity extends ActionBarActivity implements MusicUtils
     {
     }
 
+    private static final String STATION_LIST_TAG = "station_list_pane";
+
+    /** A station in the side list is a folder/page: browse it in the main screen. */
+    @Override
+    public void browseToUri(android.net.Uri uri) {
+        Intent intent = new Intent(this, MainActivity.class)
+                .setAction(Intent.ACTION_VIEW)
+                .setData(uri)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(intent);
+    }
+
     /** Called when the activity is first created. */
     @Override
     public void onCreate(Bundle icicle) {
     	setTheme(UserPreferences.getTheme());
         super.onCreate(icicle);
-        setContentView(R.layout.activity_media_player);
-        
+        int layout = R.layout.activity_media_player;
+        if (net.sourceforge.servestream.utils.AppearanceSettings.isRealTheme()) {
+            layout = R.layout.activity_media_player_real;
+        } else if (net.sourceforge.servestream.utils.AppearanceSettings.isMetro()) {
+            // Windows Phone music app look
+            layout = R.layout.activity_media_player_metro;
+        }
+        setContentView(layout);
+
+        // Wide screens: show the station list next to the player. When the
+        // screen becomes narrow again (folding), drop the restored list so it
+        // does not look for a pane that no longer exists.
+        androidx.fragment.app.Fragment existing =
+                getSupportFragmentManager().findFragmentByTag(STATION_LIST_TAG);
+        if (findViewById(R.id.station_list_pane) != null) {
+            if (existing == null) {
+                net.sourceforge.servestream.fragment.UrlListFragment list =
+                        new net.sourceforge.servestream.fragment.UrlListFragment();
+                list.setArguments(new Bundle());
+                getSupportFragmentManager().beginTransaction()
+                        .replace(R.id.station_list_pane, list, STATION_LIST_TAG)
+                        .commitNow();
+            }
+        } else if (existing != null) {
+            getSupportFragmentManager().beginTransaction().remove(existing).commitNow();
+        }
+
+        // 2.8.2 - 2.8.5 put a tile column here on wide screens: drop one restored from then
+        androidx.fragment.app.Fragment rail =
+                getSupportFragmentManager().findFragmentByTag(net.sourceforge.servestream.fragment.MetroHomeFragment.RAIL_TAG);
+        if (rail != null) {
+            getSupportFragmentManager().beginTransaction().remove(rail).commitNow();
+        }
+
         ActionBar actionBar = getSupportActionBar();
 		actionBar.setDisplayHomeAsUpEnabled(true);
 		actionBar.setHomeButtonEnabled(true);
+		if (findViewById(R.id.metro_header) != null) {
+			// the big "servestream" title takes the place of the bar title
+			actionBar.setDisplayShowTitleEnabled(false);
+			findViewById(R.id.metro_queue_button).setOnClickListener(new View.OnClickListener() {
+				public void onClick(View v) {
+					startActivity(new Intent(MediaPlayerActivity.this, NowPlayingActivity.class));
+				}
+			});
+		}
         //actionBar.setDisplayShowCustomEnabled(true);
         //actionBar.setDisplayShowTitleEnabled(false);
         
@@ -143,6 +197,11 @@ public class MediaPlayerActivity extends ActionBarActivity implements MusicUtils
         
         mCurrentTime = (TextView) findViewById(R.id.position_text);
         mTotalTime = (TextView) findViewById(R.id.duration_text);
+        mLcdPanel = findViewById(R.id.lcd_panel);
+        mLcdKind = (TextView) findViewById(R.id.lcd_kind);
+        mLcdTime = (TextView) findViewById(R.id.lcd_time);
+        mLcdState = (TextView) findViewById(R.id.lcd_state);
+        mLcdDot = findViewById(R.id.lcd_dot);
         mProgress = (SeekBar) findViewById(R.id.seek_bar);
 
         mPrevButton = (RepeatingImageButton) findViewById(R.id.previous_button);
@@ -158,6 +217,24 @@ public class MediaPlayerActivity extends ActionBarActivity implements MusicUtils
         mDeviceHasDpad = (getResources().getConfiguration().navigation ==
             Configuration.NAVIGATION_DPAD);
         
+        // stop button of the "real" theme's player: pauses and shows "Stopped"
+        // (a full stop would close this screen)
+        View stop = findViewById(R.id.stop_button);
+        if (stop != null) {
+            stop.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    try {
+                        if (mService != null && mService.isPlaying()) {
+                            mService.pause();
+                        }
+                    } catch (RemoteException ignored) {
+                    }
+                    mStoppedByUser = true;
+                    refreshNow();
+                }
+            });
+        }
+
         mShuffleButton = (ImageButton) findViewById(R.id.shuffle_button);
         mShuffleButton.setOnClickListener(mShuffleListener);        
         mRepeatButton = (ImageButton) findViewById(R.id.repeat_button);
@@ -310,7 +387,7 @@ public class MediaPlayerActivity extends ActionBarActivity implements MusicUtils
         f.addAction(MediaPlaybackService.META_CHANGED);
         f.addAction(MediaPlaybackService.START_DIALOG);
         f.addAction(MediaPlaybackService.STOP_DIALOG);
-        registerReceiver(mStatusListener, new IntentFilter(f));
+        net.sourceforge.servestream.utils.Compat.register(this, mStatusListener, new IntentFilter(f));
         updateTrackInfo();
         long next = refreshNow();
         queueNextRefresh(next);
@@ -999,6 +1076,42 @@ public class MediaPlayerActivity extends ActionBarActivity implements MusicUtils
     
     private TextView mCurrentTime;
     private TextView mTotalTime;
+
+    // green-on-black status display, shown only by the "real" theme
+    private View mLcdPanel;
+    private TextView mLcdKind;
+    private TextView mLcdTime;
+    private TextView mLcdState;
+    private View mLcdDot;
+
+    private boolean mStoppedByUser;
+
+    private boolean lcdShown() {
+        return mLcdPanel != null && mLcdPanel.getVisibility() == View.VISIBLE;
+    }
+
+    /** mm:ss.t like the old streaming players */
+    private static String lcdClock(long ms) {
+        if (ms < 0) ms = 0;
+        long tenths = (ms / 100) % 10;
+        long secs = ms / 1000;
+        return String.format(java.util.Locale.ROOT, "%02d:%02d.%d", secs / 60, secs % 60, tenths);
+    }
+
+    private void updateLcd(long pos, boolean playing) {
+        if (!lcdShown()) {
+            return;
+        }
+        boolean live = mDuration <= 0;
+        mLcdKind.setText(live ? R.string.real_lcd_live : R.string.real_lcd_clip);
+        mLcdTime.setText(live ? lcdClock(pos) : lcdClock(pos) + " / " + lcdClock(mDuration));
+        if (playing) {
+            mStoppedByUser = false;
+        }
+        mLcdState.setText(mService == null || mStoppedByUser ? R.string.real_lcd_stopped
+                : playing ? R.string.real_lcd_playing : R.string.real_lcd_paused);
+        mLcdDot.setVisibility(playing ? View.VISIBLE : View.INVISIBLE);
+    }
     private SeekBar mProgress;
     private SeekBar mVolume;
     private long mPosOverride = -1;
@@ -1019,10 +1132,15 @@ public class MediaPlayerActivity extends ActionBarActivity implements MusicUtils
     }
 
     private long refreshNow() {
-        if(mService == null)
+        setPauseButtonImage();
+        if(mService == null) {
+            updateLcd(0, false);
             return 500;
+        }
         try {
             long pos = mPosOverride < 0 ? mService.position() : mPosOverride;
+            boolean playingNow = mService.isPlaying();
+            updateLcd(pos, playingNow);
             if ((pos >= 0)) {
                 mCurrentTime.setText(MusicUtils.makeTimeString(this, pos / 1000));
                 if (mDuration > 0) {
@@ -1053,6 +1171,10 @@ public class MediaPlayerActivity extends ActionBarActivity implements MusicUtils
             if (width == 0) width = 320;
             long smoothrefreshtime = mDuration / width;
 
+            if (lcdShown() && playingNow) {
+                // tenths of a second on the status display
+                return Math.max(20, Math.min(100, remaining));
+            }
             if (smoothrefreshtime > remaining) return remaining;
             if (smoothrefreshtime < 20) return 20;
             return smoothrefreshtime;
@@ -1238,5 +1360,29 @@ public class MediaPlayerActivity extends ActionBarActivity implements MusicUtils
         public Parcelable saveState() {
         	return null;
         }
+    }
+
+    // ---- Metro: swipe right on the player goes back to the station list ----
+
+    private net.sourceforge.servestream.utils.MetroSwipe mSwipe;
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        if (net.sourceforge.servestream.utils.AppearanceSettings.isMetro()
+                && findViewById(R.id.station_list_pane) == null) {
+            if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                // the seek bar is dragged sideways itself; so is the picture when there
+                // are earlier items of the play queue to swipe back to
+                boolean queueBack = mPager != null && mPager.getCurrentItem() > 0;
+                mSwipe = new net.sourceforge.servestream.utils.MetroSwipe(getWindow().getDecorView(),
+                        findViewById(R.id.seek_bar), queueBack ? mPager : null);
+            }
+            if (mSwipe != null && mSwipe.onTouchEvent(ev) == net.sourceforge.servestream.utils.MetroSwipe.RIGHT) {
+                MainActivity.sLastSwipe = "player: closed";
+                finish();
+                overridePendingTransition(R.anim.metro_slide_in_left, R.anim.metro_slide_out_right);
+            }
+        }
+        return super.dispatchTouchEvent(ev);
     }
 }
